@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rapports — Chef — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Rapports</h1>
+          <p class="page-subtitle">Générez et exportez des rapports d'avancement</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <select class="form-select" id="chantier-select" style="width:auto" onchange="loadRapports()"></select>
+          <button class="btn btn-primary" onclick="openGenerateModal()">📋 Générer rapport</button>
+        </div>
+      </div>
+
+      <div id="rapports-list"></div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CHEF']);
+  const unread = Messages.getUnread(session.userId);
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CHEF', 'rapports', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Rapports');
+  initDashboard();
+
+  const chantiers = Chantier.getForChef(session.userId);
+  const sel = document.getElementById('chantier-select');
+  chantiers.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id; opt.textContent = c.emoji + ' ' + c.titre;
+    sel.appendChild(opt);
+  });
+
+  function loadRapports() {
+    const cId = parseInt(sel.value);
+    const rapports = Chantier.getRapports(cId).sort((a, b) => new Date(b.dateGeneration) - new Date(a.dateGeneration));
+    const typeIcons = { MENSUEL: '📅', AVANCEMENT: '📊', BUDGET: '💰', FINAL: '🏆' };
+
+    document.getElementById('rapports-list').innerHTML = rapports.length > 0 ? `
+      <div style="display:flex;flex-direction:column;gap:14px">
+        ${rapports.map(r => `
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:16px;padding:24px;transition:all var(--transition)" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:14px">
+                <div style="width:48px;height:48px;border-radius:12px;background:rgba(255,107,53,0.1);display:flex;align-items:center;justify-content:center;font-size:1.5rem">${typeIcons[r.type] || '📋'}</div>
+                <div>
+                  <div style="font-weight:700;font-size:1rem;margin-bottom:4px">Rapport ${r.type}</div>
+                  <div style="font-size:0.8rem;color:var(--text-muted)">Généré le ${formatDate(r.dateGeneration)} · ${formatDate(r.periodeDebut)} → ${formatDate(r.periodeFin)}</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-shrink:0">
+                <button class="btn btn-ghost btn-sm" onclick="previewRapport(${r.id})">👁️ Aperçu</button>
+                <button class="btn btn-primary btn-sm" onclick="exportRapport(${r.id})">⬇️ PDF</button>
+              </div>
+            </div>
+            <div style="margin-top:14px;background:var(--bg-surface);border-radius:10px;padding:14px;font-size:0.875rem;color:var(--text-secondary);line-height:1.7">${r.contenu}</div>
+          </div>
+        `).join('')}
+      </div>
+    ` : '<div class="empty-state"><div class="empty-icon">📋</div><h3>Aucun rapport</h3><p>Générez votre premier rapport pour ce chantier.</p></div>';
+  }
+
+  window.openGenerateModal = function() {
+    const cId = parseInt(sel.value);
+    const c = chantiers.find(x => x.id === cId);
+    openModal(`
+      <div class="modal" style="max-width:540px">
+        <div class="modal-header">
+          <h3>📋 Générer un rapport — ${c?.emoji} ${c?.titre}</h3>
+          <button onclick="this.closest('.modal-overlay').remove()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.2rem">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">Type de rapport</label>
+            <select id="rap-type" class="form-select">
+              <option value="MENSUEL">📅 Rapport mensuel</option>
+              <option value="AVANCEMENT">📊 Rapport d'avancement</option>
+              <option value="BUDGET">💰 Rapport budgétaire</option>
+              <option value="FINAL">🏆 Rapport final</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="form-group"><label class="form-label">Début de période</label><input type="date" id="rap-debut" class="form-input" value="${new Date(Date.now() - 30*24*60*60*1000).toISOString().split('T')[0]}"></div>
+            <div class="form-group"><label class="form-label">Fin de période</label><input type="date" id="rap-fin" class="form-input" value="${new Date().toISOString().split('T')[0]}"></div>
+          </div>
+          <div class="form-group"><label class="form-label">Contenu / Observations</label><textarea class="form-textarea" id="rap-contenu" placeholder="Synthèse de la période, travaux réalisés, observations..." rows="4"></textarea></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="generateRapport(${cId})">Générer & Sauvegarder</button>
+          <button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">Annuler</button>
+        </div>
+      </div>
+    `);
+  };
+
+  window.generateRapport = function(chantierId) {
+    const type = document.getElementById('rap-type').value;
+    const debut = document.getElementById('rap-debut').value;
+    const fin = document.getElementById('rap-fin').value;
+    let contenu = document.getElementById('rap-contenu').value.trim();
+
+    if (!contenu) {
+      const c = chantiers.find(x => x.id === chantierId);
+      const etapes = Chantier.getEtapes(chantierId);
+      const depenses = Chantier.getDepenses(chantierId);
+      const medias = Chantier.getMedias(chantierId);
+      const totalDep = depenses.filter(d => d.valide).reduce((s, d) => s + d.montant, 0);
+      contenu = `Rapport ${type} — ${c?.titre}\n\nPériode : ${formatDate(debut)} au ${formatDate(fin)}\nAvancement global : ${c?.tauxAvancement}%\nÉtapes terminées : ${etapes.filter(e => e.statut === 'TERMINE').length}/${etapes.length}\nDépenses validées : ${formatCurrency(totalDep)}\nMédias soumis : ${medias.length} (photos et vidéos)\n\nRapport généré automatiquement par MRAMA.TN.`;
+    }
+
+    DB.push(DB.KEYS.RAPPORTS, {
+      id: DB.nextId(DB.KEYS.RAPPORTS),
+      chantierId, type, contenu,
+      dateGeneration: new Date().toISOString().split('T')[0],
+      periodeDebut: debut, periodeFin: fin,
+      statut: 'GENERE', chefId: session.userId
+    });
+
+    document.querySelector('.modal-overlay').remove();
+    Toast.show('✅ Rapport généré et sauvegardé !', 'success');
+
+    // Validate pending media
+    const pendingMedia = Chantier.getMedias(chantierId).filter(m => m.statut === 'EN_ATTENTE');
+    pendingMedia.forEach(m => DB.update(DB.KEYS.MEDIAS, m.id, { statut: 'VALIDE' }));
+    if (pendingMedia.length > 0) Toast.show(`✅ ${pendingMedia.length} médias validés automatiquement`, 'success', 3000);
+
+    loadRapports();
+  };
+
+  window.previewRapport = function(id) {
+    const r = DB.findById(DB.KEYS.RAPPORTS, id);
+    if (!r) return;
+    openModal(`
+      <div class="modal" style="max-width:600px">
+        <div class="modal-header">
+          <h3>📋 Aperçu du rapport</h3>
+          <button onclick="this.closest('.modal-overlay').remove()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.2rem">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="background:var(--bg-surface);border-radius:12px;padding:20px;white-space:pre-line;font-size:0.9rem;color:var(--text-secondary);line-height:1.8">${r.contenu}</div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="exportRapport(${id})">⬇️ Exporter PDF</button>
+          <button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">Fermer</button>
+        </div>
+      </div>
+    `);
+  };
+
+  window.exportRapport = function(id) {
+    Toast.show('📄 Génération PDF en cours...', 'info');
+    setTimeout(() => Toast.show('✅ Rapport PDF téléchargé !', 'success'), 1500);
+  };
+
+  if (chantiers.length > 0) loadRapports();
+</script>
+</body>
+</html>

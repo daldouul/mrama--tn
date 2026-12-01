@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inscription — MRAMA.TN</title>
+  <link rel="stylesheet" href="css/main.css">
+  <style>
+    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+    .register-wrap { width: 100%; max-width: 600px; }
+    .register-logo { text-align: center; margin-bottom: 32px; }
+    .register-logo a { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
+    .register-logo-icon { width: 44px; height: 44px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; box-shadow: 0 6px 20px var(--primary-glow); }
+    .register-logo-text { font-size: 1.6rem; font-weight: 900; }
+    .register-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 24px; padding: 40px; }
+    .register-card h1 { font-size: 1.6rem; margin-bottom: 8px; }
+    .register-card > p { color: var(--text-secondary); margin-bottom: 28px; font-size: 0.95rem; }
+    .role-selector { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 24px; }
+    .role-option { cursor: pointer; }
+    .role-option input[type=radio] { display: none; }
+    .role-option-label {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      padding: 16px 12px; border-radius: 14px;
+      border: 2px solid var(--border);
+      background: var(--bg-input); cursor: pointer;
+      transition: all var(--transition); text-align: center;
+    }
+    .role-option-label:hover { border-color: rgba(255,107,53,0.4); }
+    .role-option input:checked + .role-option-label {
+      border-color: var(--primary);
+      background: rgba(255,107,53,0.08);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+    .role-emoji { font-size: 1.8rem; }
+    .role-name { font-size: 0.8rem; font-weight: 700; color: var(--text-primary); }
+    .role-hint { font-size: 0.7rem; color: var(--text-muted); }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .extra-fields { display: none; animation: slideUp 0.3s ease; }
+    .extra-fields.visible { display: block; }
+    .register-footer { text-align: center; margin-top: 20px; font-size: 0.9rem; color: var(--text-muted); }
+    .register-footer a { color: var(--primary); font-weight: 600; }
+    .input-group { position: relative; }
+    .input-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-muted); }
+    .input-group .form-input { padding-left: 44px; }
+    @media (max-width: 480px) {
+      .form-grid-2 { grid-template-columns: 1fr; }
+      .register-card { padding: 24px; }
+      .role-selector { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+
+  <div class="register-wrap">
+    <div class="register-logo">
+      <a href="index.html">
+        <div class="register-logo-icon">🏗️</div>
+        <span class="register-logo-text gradient-text">MRAMA.TN</span>
+      </a>
+    </div>
+
+    <div class="register-card">
+      <h1>Créer un compte 🚀</h1>
+      <p>Rejoignez MRAMA.TN et prenez le contrôle de votre chantier</p>
+
+      <!-- Role selector -->
+      <div style="margin-bottom:8px">
+        <label class="form-label">Je suis un(e)...</label>
+      </div>
+      <div class="role-selector">
+        <label class="role-option">
+          <input type="radio" name="role" value="CLIENT" checked>
+          <div class="role-option-label">
+            <span class="role-emoji">🧳</span>
+            <span class="role-name">Client</span>
+            <span class="role-hint">Diaspora</span>
+          </div>
+        </label>
+        <label class="role-option">
+          <input type="radio" name="role" value="CHEF">
+          <div class="role-option-label">
+            <span class="role-emoji">👷</span>
+            <span class="role-name">Chef chantier</span>
+            <span class="role-hint">Responsable</span>
+          </div>
+        </label>
+        <label class="role-option">
+          <input type="radio" name="role" value="OUVRIER">
+          <div class="role-option-label">
+            <span class="role-emoji">🔨</span>
+            <span class="role-name">Ouvrier</span>
+            <span class="role-hint">Travailleur</span>
+          </div>
+        </label>
+      </div>
+
+      <form id="register-form">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="prenom">Prénom</label>
+            <input type="text" id="prenom" class="form-input" placeholder="Karim" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="nom">Nom</label>
+            <input type="text" id="nom" class="form-input" placeholder="Ben Salem" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="reg-email">Email</label>
+          <div class="input-group">
+            <span class="input-icon">📧</span>
+            <input type="email" id="reg-email" class="form-input" placeholder="votre@email.com" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="telephone">Téléphone</label>
+          <div class="input-group">
+            <span class="input-icon">📞</span>
+            <input type="tel" id="telephone" class="form-input" placeholder="+33 6 12 34 56 78">
+          </div>
+        </div>
+
+        <!-- Client extras -->
+        <div class="extra-fields" id="client-fields">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Pays de résidence</label>
+              <input type="text" id="paysResidence" class="form-input" placeholder="France">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Ville</label>
+              <input type="text" id="adresseEtranger" class="form-input" placeholder="Paris">
+            </div>
+          </div>
+        </div>
+
+        <!-- Chef extras -->
+        <div class="extra-fields" id="chef-fields">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Spécialité</label>
+              <input type="text" id="specialite" class="form-input" placeholder="Génie Civil">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Entreprise</label>
+              <input type="text" id="entreprise-chef" class="form-input" placeholder="BatiTN SARL">
+            </div>
+          </div>
+        </div>
+
+        <!-- Ouvrier extras -->
+        <div class="extra-fields" id="ouvrier-fields">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Métier</label>
+              <input type="text" id="metier" class="form-input" placeholder="Maçon">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Entreprise</label>
+              <input type="text" id="entreprise-ouvrier" class="form-input" placeholder="BatiTN SARL">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="reg-password">Mot de passe</label>
+          <div class="input-group">
+            <span class="input-icon">🔒</span>
+            <input type="password" id="reg-password" class="form-input" placeholder="Min. 6 caractères" required minlength="6">
+          </div>
+        </div>
+
+        <div id="register-error" class="form-error" style="display:none;margin-bottom:12px"></div>
+        <button type="submit" class="btn btn-primary btn-block" id="register-btn">Créer mon compte →</button>
+      </form>
+
+      <div class="register-footer">
+        Déjà un compte ? <a href="login.html">Se connecter</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script>
+    // Role switching
+    document.querySelectorAll('input[name=role]').forEach(radio => {
+      radio.addEventListener('change', () => {
+        document.getElementById('client-fields').classList.toggle('visible', radio.value === 'CLIENT');
+        document.getElementById('chef-fields').classList.toggle('visible', radio.value === 'CHEF');
+        document.getElementById('ouvrier-fields').classList.toggle('visible', radio.value === 'OUVRIER');
+      });
+    });
+    document.getElementById('client-fields').classList.add('visible');
+
+    document.getElementById('register-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const role = document.querySelector('input[name=role]:checked').value;
+      const errorEl = document.getElementById('register-error');
+      const btn = document.getElementById('register-btn');
+
+      const data = {
+        prenom: document.getElementById('prenom').value.trim(),
+        nom: document.getElementById('nom').value.trim(),
+        email: document.getElementById('reg-email').value.trim(),
+        telephone: document.getElementById('telephone').value.trim(),
+        motDePasse: document.getElementById('reg-password').value,
+        role
+      };
+
+      if (role === 'CLIENT') {
+        data.paysResidence = document.getElementById('paysResidence').value.trim();
+        data.adresseEtranger = document.getElementById('adresseEtranger').value.trim();
+      } else if (role === 'CHEF') {
+        data.specialite = document.getElementById('specialite').value.trim();
+        data.entreprise = document.getElementById('entreprise-chef').value.trim();
+      } else if (role === 'OUVRIER') {
+        data.metier = document.getElementById('metier').value.trim();
+        data.entreprise = document.getElementById('entreprise-ouvrier').value.trim();
+        data.numBadge = 'OUV-' + Date.now().toString().slice(-6);
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner" style="width:20px;height:20px;border-width:2px"></div>';
+
+      setTimeout(() => {
+        const result = Auth.register(data);
+        if (result.success) {
+          Auth.login(data.email, data.motDePasse);
+          if (role === 'CLIENT') window.location.href = 'client/dashboard.html';
+          else if (role === 'CHEF') window.location.href = 'chef/dashboard.html';
+          else window.location.href = 'ouvrier/dashboard.html';
+        } else {
+          errorEl.innerHTML = '❌ ' + result.error;
+          errorEl.style.display = 'flex';
+          btn.disabled = false;
+          btn.innerHTML = 'Créer mon compte →';
+        }
+      }, 800);
+    });
+  </script>
+</body>
+</html>

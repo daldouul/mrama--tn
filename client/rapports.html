@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rapports — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Rapports</h1>
+          <p class="page-subtitle">Consultez les rapports d'avancement générés par votre chef de chantier</p>
+        </div>
+      </div>
+      <div id="rapports-container"></div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CLIENT']);
+  const unread = Messages.getUnread(session.userId);
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CLIENT', 'rapports', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Rapports');
+  initDashboard();
+
+  const chantiers = Chantier.getForClient(session.userId);
+  const allRapports = chantiers.flatMap(c =>
+    Chantier.getRapports(c.id).map(r => ({ ...r, chantierTitre: c.titre, chantierEmoji: c.emoji }))
+  ).sort((a, b) => new Date(b.dateGeneration) - new Date(a.dateGeneration));
+
+  const typeIcons = { MENSUEL: '📅', AVANCEMENT: '📊', BUDGET: '💰', FINAL: '🏆' };
+  const typeColors = { MENSUEL: 'var(--primary)', AVANCEMENT: 'var(--accent)', BUDGET: 'var(--warning)', FINAL: 'var(--info)' };
+
+  document.getElementById('rapports-container').innerHTML = allRapports.length > 0 ? `
+    <div style="display:flex;flex-direction:column;gap:16px">
+      ${allRapports.map(r => `
+        <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:16px;padding:24px;transition:all var(--transition)" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:14px">
+              <div style="width:48px;height:48px;border-radius:12px;background:rgba(255,107,53,0.1);display:flex;align-items:center;justify-content:center;font-size:1.5rem">${typeIcons[r.type] || '📋'}</div>
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
+                  <h3 style="font-size:1rem;font-weight:700">Rapport ${r.type}</h3>
+                  <span class="badge" style="background:rgba(255,107,53,0.1);color:${typeColors[r.type]};border-color:${typeColors[r.type]}33">${r.type}</span>
+                </div>
+                <div style="font-size:0.85rem;color:var(--text-muted)">
+                  ${r.chantierEmoji} ${r.chantierTitre} · Généré le ${formatDate(r.dateGeneration)}
+                </div>
+                <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px">
+                  📅 ${formatDate(r.periodeDebut)} → ${formatDate(r.periodeFin)}
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-shrink:0">
+              <button class="btn btn-ghost btn-sm" onclick="viewRapport(${JSON.stringify(r).replace(/"/g, '&quot;')})">👁️ Voir</button>
+              <button class="btn btn-primary btn-sm" onclick="exportRapport(${r.id})">⬇️ PDF</button>
+            </div>
+          </div>
+          <div style="margin-top:16px;background:var(--bg-surface);border-radius:10px;padding:14px;font-size:0.875rem;color:var(--text-secondary);line-height:1.7">
+            ${r.contenu}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  ` : '<div class="empty-state"><div class="empty-icon">📋</div><h3>Aucun rapport</h3><p>Les rapports seront disponibles ici lorsque votre chef de chantier en génèrera.</p></div>';
+
+  window.viewRapport = function(r) {
+    const overlay = openModal(`
+      <div class="modal">
+        <div class="modal-header">
+          <h3>${typeIcons[r.type] || '📋'} Rapport ${r.type} — ${r.chantierEmoji} ${r.chantierTitre}</h3>
+          <button onclick="this.closest('.modal-overlay').remove()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.2rem">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+            <div style="background:var(--bg-surface);border-radius:10px;padding:12px">
+              <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">PÉRIODE</div>
+              <div style="font-weight:600;font-size:0.85rem">${formatDate(r.periodeDebut)} → ${formatDate(r.periodeFin)}</div>
+            </div>
+            <div style="background:var(--bg-surface);border-radius:10px;padding:12px">
+              <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">GÉNÉRÉ LE</div>
+              <div style="font-weight:600;font-size:0.85rem">${formatDate(r.dateGeneration)}</div>
+            </div>
+          </div>
+          <div style="background:var(--bg-surface);border-radius:10px;padding:16px;font-size:0.9rem;color:var(--text-secondary);line-height:1.8">${r.contenu}</div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="exportRapport(${r.id})">⬇️ Exporter PDF</button>
+          <button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">Fermer</button>
+        </div>
+      </div>
+    `);
+  };
+
+  window.exportRapport = function(id) {
+    Toast.show('📄 Export PDF en cours... (simulation)', 'info');
+    setTimeout(() => Toast.show('✅ Rapport exporté avec succès !', 'success'), 1500);
+  };
+</script>
+</body>
+</html>

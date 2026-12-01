@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rejoindre un Chantier — MRAMA.TN</title>
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <style>
+    .join-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 24px;
+    }
+    .join-card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 48px 40px;
+      text-align: center;
+    }
+    .join-icon {
+      width: 80px; height: 80px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 24px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2.5rem;
+      margin: 0 auto 24px;
+      box-shadow: 0 8px 32px var(--primary-glow);
+    }
+    .join-card h1 { font-size: 1.8rem; margin-bottom: 10px; }
+    .join-card > p { color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 36px; }
+
+    .code-input-wrap {
+      display: flex;
+      gap: 0;
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--bg-input);
+      transition: border-color var(--transition);
+      margin-bottom: 20px;
+    }
+    .code-input-wrap:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+    #code-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      padding: 18px 20px;
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: 4px;
+      color: var(--text-primary);
+      text-transform: uppercase;
+      font-family: 'Courier New', monospace;
+    }
+    #code-input::placeholder { letter-spacing: 3px; font-weight: 400; color: var(--text-muted); font-size: 1rem; }
+    .code-input-icon {
+      display: flex; align-items: center;
+      padding: 0 18px;
+      font-size: 1.4rem;
+      color: var(--text-muted);
+    }
+
+    .join-btn {
+      width: 100%;
+      padding: 16px;
+      font-size: 1rem;
+      border-radius: 14px;
+    }
+
+    /* Result card */
+    #result-card {
+      display: none;
+      background: linear-gradient(135deg, rgba(0,212,170,0.1), rgba(255,107,53,0.08));
+      border: 1px solid rgba(0,212,170,0.3);
+      border-radius: 18px;
+      padding: 24px;
+      margin-top: 24px;
+      text-align: left;
+    }
+    #result-card.error-state {
+      background: rgba(255,68,68,0.08);
+      border-color: rgba(255,68,68,0.3);
+    }
+    .result-project-title { font-size: 1.1rem; font-weight: 800; margin-bottom: 6px; }
+    .result-meta { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px; }
+
+    .divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+
+    .info-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+      margin-bottom: 24px;
+    }
+    .info-tile {
+      background: var(--bg-surface);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+    .info-tile .info-val { font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
+    .info-tile .info-lbl { font-size: 0.75rem; color: var(--text-muted); }
+
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.9rem; text-decoration: none; margin-top: 28px; transition: color var(--transition); }
+    .back-link:hover { color: var(--primary); }
+
+    @media (max-width: 480px) {
+      .join-card { padding: 28px 20px; }
+      .info-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+
+  <div class="join-wrap">
+    <div class="join-card">
+      <div class="join-icon">🔑</div>
+      <h1>Rejoindre un <span class="gradient-text">Chantier</span></h1>
+      <p>Entrez le code d'accès fourni par votre chef de chantier ou responsable pour rejoindre le projet.</p>
+
+      <div class="code-input-wrap">
+        <span class="code-input-icon">🏗️</span>
+        <input type="text" id="code-input" placeholder="ex: MARS-7842" maxlength="9" autocomplete="off" spellcheck="false">
+      </div>
+
+      <button class="btn btn-primary join-btn" id="join-btn" onclick="rejoindre()">
+        Rejoindre le projet →
+      </button>
+
+      <div id="result-card">
+        <div id="result-content"></div>
+      </div>
+
+      <hr class="divider">
+      <div style="font-size:0.85rem;color:var(--text-muted);line-height:1.6">
+        <strong style="color:var(--text-secondary)">Comment obtenir un code ?</strong><br>
+        Le chef de chantier peut générer et partager un code depuis la page 
+        <em>Chantiers → détails → Générer un code d'accès</em>.
+      </div>
+
+      <a href="#" id="back-link" class="back-link">← Retour au tableau de bord</a>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script>
+    // Set back link based on role
+    const session = Auth.getSession();
+    if (!session) {
+      window.location.href = 'login.html';
+    }
+    const role = session.role;
+    const rolePrefix = role === 'CLIENT' ? 'client' : role === 'CHEF' ? 'chef' : 'ouvrier';
+    document.getElementById('back-link').href = rolePrefix + '/dashboard.html';
+
+    // Format code input automatically: XXXX-XXXX
+    document.getElementById('code-input').addEventListener('input', function() {
+      let v = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (v.length > 4) v = v.slice(0, 4) + '-' + v.slice(4, 8);
+      this.value = v;
+    });
+
+    function rejoindre() {
+      const code = document.getElementById('code-input').value.trim();
+      const btn = document.getElementById('join-btn');
+      const resultCard = document.getElementById('result-card');
+      const resultContent = document.getElementById('result-content');
+
+      if (!code || code.length < 5) {
+        resultCard.className = 'error-state';
+        resultCard.style.display = 'block';
+        resultContent.innerHTML = `<div style="display:flex;align-items:center;gap:10px;color:var(--danger)"><span style="font-size:1.5rem">❌</span><span>Veuillez saisir un code valide.</span></div>`;
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner" style="width:20px;height:20px;border-width:2px;margin:0 auto"></div>';
+
+      setTimeout(() => {
+        const result = Chantier.rejoindreParCode(code, session.userId, role);
+        resultCard.style.display = 'block';
+
+        if (!result.success) {
+          resultCard.className = 'error-state';
+          resultContent.innerHTML = `
+            <div style="display:flex;align-items:center;gap:12px;color:var(--danger)">
+              <span style="font-size:1.8rem">❌</span>
+              <div>
+                <div style="font-weight:700;margin-bottom:4px">Accès refusé</div>
+                <div style="font-size:0.9rem">${result.error}</div>
+              </div>
+            </div>`;
+        } else {
+          const c = result.chantier;
+          const avancement = c.tauxAvancement || 0;
+          const budgetPct = c.budgetTotal > 0 ? Math.round((c.budgetDepense / c.budgetTotal) * 100) : 0;
+          resultCard.className = '';
+          resultContent.innerHTML = `
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+              <span style="font-size:2.5rem">${c.emoji}</span>
+              <div>
+                <div class="result-project-title">✅ Vous avez rejoint le projet !</div>
+                <div class="result-meta">📍 ${c.adresse}</div>
+              </div>
+            </div>
+            <div style="font-size:1.1rem;font-weight:800;margin-bottom:4px">${c.titre}</div>
+            <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:16px">${c.description || ''}</div>
+            <div class="info-grid">
+              <div class="info-tile">
+                <div class="info-val" style="color:var(--primary)">${avancement}%</div>
+                <div class="info-lbl">Avancement</div>
+              </div>
+              <div class="info-tile">
+                <div class="info-val" style="color:var(--accent)">${budgetPct}%</div>
+                <div class="info-lbl">Budget utilisé</div>
+              </div>
+            </div>
+            <div style="margin-bottom:16px">
+              <div class="progress-bar-wrap">
+                <div class="progress-bar-fill" style="width:${avancement}%"></div>
+              </div>
+            </div>
+            <a href="${rolePrefix}/dashboard.html" class="btn btn-primary" style="width:100%;justify-content:center">
+              🏠 Aller au tableau de bord →
+            </a>`;
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = 'Rejoindre le projet →';
+      }, 700);
+    }
+
+    // Allow Enter key
+    document.getElementById('code-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') rejoindre();
+    });
+  </script>
+</body>
+</html>

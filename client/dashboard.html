@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tableau de bord — Client — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+
+  <main class="main-content">
+    <div id="topbar-container"></div>
+
+    <div class="page-content">
+      <!-- Page Header -->
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Bonjour, <span id="user-name" class="gradient-text"></span> 👋</h1>
+          <p class="page-subtitle" id="user-location"></p>
+        </div>
+        <a href="chantiers.html" class="btn btn-primary">🏗️ Voir mes chantiers</a>
+      </div>
+
+      <!-- Stats KPI -->
+      <div class="stats-grid" id="stats-grid"></div>
+
+      <!-- Content Grid -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px" id="main-grid">
+
+        <!-- Mes Chantiers -->
+        <div class="card" style="padding:0;overflow:hidden">
+          <div style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+            <h3 style="font-size:1rem;font-weight:700">🏗️ Mes Chantiers</h3>
+            <a href="chantiers.html" class="btn btn-ghost btn-sm">Voir tout →</a>
+          </div>
+          <div id="chantiers-list" style="padding:16px;display:flex;flex-direction:column;gap:12px"></div>
+        </div>
+
+        <!-- Alertes Récentes -->
+        <div class="card" style="padding:0;overflow:hidden">
+          <div style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+            <h3 style="font-size:1rem;font-weight:700">🔔 Alertes récentes</h3>
+            <a href="alertes.html" class="btn btn-ghost btn-sm">Toutes →</a>
+          </div>
+          <div id="alertes-list" style="padding:16px;display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+      </div>
+
+      <!-- Budget Overview -->
+      <div class="card" style="margin-bottom:24px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+          <h3 style="font-size:1rem;font-weight:700">💰 Aperçu budgétaire</h3>
+          <a href="budget.html" class="btn btn-ghost btn-sm">Détails →</a>
+        </div>
+        <div id="budget-overview"></div>
+      </div>
+
+      <!-- Recent Media -->
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+          <h3 style="font-size:1rem;font-weight:700">📸 Dernières photos</h3>
+          <a href="media.html" class="btn btn-ghost btn-sm">Galerie →</a>
+        </div>
+        <div class="media-grid" id="media-grid" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CLIENT']);
+  if (!session) throw new Error('Unauthorized');
+
+  const user = Auth.getUser();
+  const unread = Messages.getUnread(session.userId);
+  const chantiers = Chantier.getForClient(session.userId);
+
+  // Build layout
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CLIENT', 'dashboard', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Tableau de bord', 'Vue d\'ensemble de vos projets');
+  initDashboard();
+
+  // Fill user info
+  document.getElementById('user-name').textContent = user.prenom;
+  document.getElementById('user-location').textContent = user.paysResidence ? `📍 ${user.paysResidence}` : '';
+
+  // KPI Stats
+  const activeChantiers = chantiers.filter(c => c.statut === 'EN_COURS');
+  const totalBudget = chantiers.reduce((s, c) => s + c.budgetTotal, 0);
+  const totalDepense = chantiers.reduce((s, c) => s + c.budgetDepense, 0);
+  const allAlertes = chantiers.flatMap(c => Chantier.getAlertes(c.id)).filter(a => !a.resolue);
+  const avgAvancement = chantiers.length > 0 ? Math.round(chantiers.reduce((s, c) => s + c.tauxAvancement, 0) / chantiers.length) : 0;
+
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card primary">
+      <div class="stat-icon primary">🏗️</div>
+      <div class="stat-value" style="color:var(--primary)">${activeChantiers.length}</div>
+      <div class="stat-label">Chantiers actifs</div>
+    </div>
+    <div class="stat-card accent">
+      <div class="stat-icon accent">📊</div>
+      <div class="stat-value" style="color:var(--accent)">${avgAvancement}%</div>
+      <div class="stat-label">Avancement moyen</div>
+    </div>
+    <div class="stat-card warning">
+      <div class="stat-icon warning">💰</div>
+      <div class="stat-value" style="color:var(--warning)">${formatCurrency(totalBudget)}</div>
+      <div class="stat-label">Budget total</div>
+    </div>
+    <div class="stat-card danger">
+      <div class="stat-icon danger">🔔</div>
+      <div class="stat-value" style="color:var(--danger)">${allAlertes.length}</div>
+      <div class="stat-label">Alertes actives</div>
+    </div>
+  `;
+
+  // Chantiers list
+  const chantiersHtml = chantiers.slice(0, 3).map(c => `
+    <a href="chantier.html?id=${c.id}" style="text-decoration:none">
+      <div style="background:var(--bg-surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;transition:all var(--transition);cursor:pointer"
+           onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="font-size:1.4rem">${c.emoji}</span>
+            <div>
+              <div style="font-weight:700;font-size:0.9rem;color:var(--text-primary)">${c.titre}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted)">📍 ${c.adresse.split(',')[1] || c.adresse}</div>
+            </div>
+          </div>
+          ${statutBadge(c.statut)}
+        </div>
+        <div class="progress-bar-lg">
+          <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted);margin-bottom:6px">
+            <span>Avancement</span><span style="font-weight:700;color:var(--text-primary)">${c.tauxAvancement}%</span>
+          </div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${c.tauxAvancement}%"></div></div>
+        </div>
+      </div>
+    </a>
+  `).join('');
+  document.getElementById('chantiers-list').innerHTML = chantiersHtml || '<div class="empty-state"><div class="empty-icon">🏗️</div><p>Aucun chantier</p></div>';
+
+  // Alertes
+  const alertesAll = chantiers.flatMap(c => Chantier.getAlertes(c.id).map(a => ({...a, chantierId: c.id, chantierTitre: c.titre})));
+  const alertesHtml = alertesAll.slice(0, 4).map(a => `
+    <div style="background:var(--bg-surface);border:1px solid var(--border);border-left:3px solid ${a.gravite === 'HAUTE' ? 'var(--danger)' : a.gravite === 'MOYENNE' ? 'var(--warning)' : 'var(--info)'};border-radius:10px;padding:12px 14px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+        <div>
+          <div style="font-size:0.8rem;font-weight:700;color:var(--text-primary);margin-bottom:4px">${a.message.substring(0, 80)}...</div>
+          <div style="font-size:0.7rem;color:var(--text-muted)">${a.chantierTitre} · ${formatDate(a.dateCreation)}</div>
+        </div>
+        ${graviteBadge(a.gravite)}
+      </div>
+    </div>
+  `).join('') || '<div class="empty-state"><div class="empty-icon">✅</div><p>Aucune alerte active</p></div>';
+  document.getElementById('alertes-list').innerHTML = alertesHtml;
+
+  // Budget overview
+  const budgetHtml = chantiers.map(c => {
+    const pct = Math.round((c.budgetDepense / c.budgetTotal) * 100);
+    const color = pct > 90 ? 'var(--danger)' : pct > 70 ? 'var(--warning)' : 'var(--accent)';
+    return `
+      <div style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;align-items:center">
+          <span style="font-size:0.9rem;font-weight:600">${c.emoji} ${c.titre}</span>
+          <div style="text-align:right">
+            <span style="font-size:0.85rem;color:${color};font-weight:700">${formatCurrency(c.budgetDepense)}</span>
+            <span style="font-size:0.75rem;color:var(--text-muted)"> / ${formatCurrency(c.budgetTotal)}</span>
+          </div>
+        </div>
+        <div class="progress-bar-wrap" style="height:6px">
+          <div class="progress-bar-fill" style="width:${pct}%;background:${color}"></div>
+        </div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">${pct}% utilisé · Restant: <span style="color:var(--text-primary)">${formatCurrency(c.budgetTotal - c.budgetDepense)}</span></div>
+      </div>
+    `;
+  }).join('');
+  document.getElementById('budget-overview').innerHTML = budgetHtml || '<p>Aucune donnée budgétaire</p>';
+
+  // Media grid
+  const allMedias = chantiers.flatMap(c => Chantier.getMedias(c.id, 'PHOTO'));
+  const mediaHtml = allMedias.slice(0, 8).map(m => `
+    <div class="media-item">
+      <div class="media-placeholder">${m.emoji}</div>
+      <div class="media-item-meta">${formatDate(m.horodatage)} · ${m.description}</div>
+      <div class="media-item-overlay">
+        <span style="font-size:1.5rem">${m.type === 'VIDEO' ? '▶️' : '🔍'}</span>
+        <span style="font-size:0.75rem;color:var(--text-secondary)">${m.description}</span>
+      </div>
+    </div>
+  `).join('') || '<p style="color:var(--text-muted)">Aucune photo disponible</p>';
+  document.getElementById('media-grid').innerHTML = mediaHtml;
+
+  // Responsive
+  if (window.innerWidth < 768) {
+    document.getElementById('main-grid').style.gridTemplateColumns = '1fr';
+  }
+</script>
+</body>
+</html>

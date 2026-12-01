@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Budget & Dépenses — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Budget & Dépenses</h1>
+          <p class="page-subtitle">Contrôlez vos coûts en temps réel</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <select class="form-select" id="chantier-select" style="width:auto" onchange="renderBudget()"></select>
+        </div>
+      </div>
+
+      <!-- Budget KPIs -->
+      <div id="budget-kpis" class="stats-grid" style="margin-bottom:24px"></div>
+
+      <!-- Main Content Grid -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px">
+        <!-- Donut Chart -->
+        <div class="card">
+          <h3 style="font-size:1rem;font-weight:700;margin-bottom:20px">💰 Répartition du budget</h3>
+          <div style="display:flex;align-items:center;gap:32px;flex-wrap:wrap">
+            <div id="donut-chart" style="position:relative;flex-shrink:0">
+              <div id="donut-center" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:0.75rem;text-align:center;pointer-events:none"></div>
+            </div>
+            <div id="donut-legend" style="flex:1"></div>
+          </div>
+        </div>
+
+        <!-- Categories -->
+        <div class="card">
+          <h3 style="font-size:1rem;font-weight:700;margin-bottom:20px">📊 Dépenses par catégorie</h3>
+          <div id="categories-chart"></div>
+        </div>
+      </div>
+
+      <!-- Depenses Table -->
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <h3 style="font-size:1rem;font-weight:700">📋 Liste des dépenses</h3>
+          <div style="display:flex;gap:8px">
+            <select class="form-select" id="filter-categorie" style="width:auto;font-size:0.85rem" onchange="filterDepenses()">
+              <option value="">Toutes catégories</option>
+            </select>
+            <select class="form-select" id="filter-statut" style="width:auto;font-size:0.85rem" onchange="filterDepenses()">
+              <option value="">Tous statuts</option>
+              <option value="true">✅ Validées</option>
+              <option value="false">⏳ En attente</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap" style="border-radius:0;border:none">
+          <table id="depenses-table">
+            <thead><tr>
+              <th>Date</th><th>Libellé</th><th>Catégorie</th>
+              <th>Montant</th><th>Justificatif</th><th>Statut</th><th>Action</th>
+            </tr></thead>
+            <tbody id="depenses-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CLIENT']);
+  const unread = Messages.getUnread(session.userId);
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CLIENT', 'budget', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Budget & Dépenses');
+  initDashboard();
+
+  const chantiers = Chantier.getForClient(session.userId);
+  const sel = document.getElementById('chantier-select');
+  chantiers.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id; opt.textContent = c.emoji + ' ' + c.titre;
+    sel.appendChild(opt);
+  });
+
+  let allDepenses = [];
+
+  function renderBudget() {
+    const cId = parseInt(sel.value);
+    const c = chantiers.find(x => x.id === cId) || chantiers[0];
+    if (!c) return;
+
+    allDepenses = Chantier.getDepenses(c.id);
+    const validees = allDepenses.filter(d => d.valide);
+    const totalVal = validees.reduce((s, d) => s + d.montant, 0);
+    const enAttente = allDepenses.filter(d => !d.valide).reduce((s, d) => s + d.montant, 0);
+    const restant = c.budgetTotal - totalVal;
+    const pct = Math.round((totalVal / c.budgetTotal) * 100);
+
+    // KPIs
+    document.getElementById('budget-kpis').innerHTML = `
+      <div class="stat-card primary"><div class="stat-icon primary">💰</div><div class="stat-value" style="color:var(--primary)">${formatCurrency(c.budgetTotal)}</div><div class="stat-label">Budget total</div></div>
+      <div class="stat-card warning"><div class="stat-icon warning">💸</div><div class="stat-value" style="color:var(--warning)">${formatCurrency(totalVal)}</div><div class="stat-label">Dépensé (validé)</div></div>
+      <div class="stat-card accent"><div class="stat-icon accent">✅</div><div class="stat-value" style="color:${restant < 0 ? 'var(--danger)' : 'var(--accent)'}">${formatCurrency(restant)}</div><div class="stat-label">Restant</div></div>
+      <div class="stat-card danger"><div class="stat-icon danger">⏳</div><div class="stat-value" style="color:var(--warning)">${formatCurrency(enAttente)}</div><div class="stat-label">En attente validation</div></div>
+    `;
+
+    // Donut
+    const size = 160;
+    document.getElementById('donut-chart').innerHTML = buildDonutChart(totalVal, c.budgetTotal, size) +
+      `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none">
+        <div style="font-size:1.3rem;font-weight:800;color:var(--text-primary)">${pct}%</div>
+        <div style="font-size:0.7rem;color:var(--text-muted)">utilisé</div>
+      </div>`;
+    document.getElementById('donut-legend').innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px"><div style="width:12px;height:12px;border-radius:3px;background:linear-gradient(90deg,var(--primary),var(--accent))"></div><span style="font-size:0.85rem">Dépensé: <strong>${formatCurrency(totalVal)}</strong></span></div>
+        <div style="display:flex;align-items:center;gap:10px"><div style="width:12px;height:12px;border-radius:3px;background:rgba(255,255,255,0.1)"></div><span style="font-size:0.85rem">Restant: <strong>${formatCurrency(restant)}</strong></span></div>
+        <div style="display:flex;align-items:center;gap:10px"><div style="width:12px;height:12px;border-radius:3px;background:var(--warning)"></div><span style="font-size:0.85rem">En attente: <strong>${formatCurrency(enAttente)}</strong></span></div>
+      </div>
+    `;
+
+    // Categories
+    const cats = {};
+    validees.forEach(d => { cats[d.categorie] = (cats[d.categorie] || 0) + d.montant; });
+    const catEntries = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+    const maxCat = catEntries[0]?.[1] || 1;
+    const catColors = ['var(--primary)', 'var(--accent)', 'var(--info)', 'var(--warning)', 'var(--danger)'];
+    document.getElementById('categories-chart').innerHTML = catEntries.map(([cat, amt], i) => `
+      <div style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:6px">
+          <span style="color:var(--text-secondary)">${cat}</span>
+          <span style="font-weight:700;color:${catColors[i % catColors.length]}">${formatCurrency(amt)}</span>
+        </div>
+        <div class="progress-bar-wrap" style="height:6px">
+          <div style="height:100%;border-radius:999px;background:${catColors[i % catColors.length]};width:${Math.round(amt/maxCat*100)}%;transition:width 1s ease"></div>
+        </div>
+      </div>
+    `).join('') || '<p style="color:var(--text-muted)">Aucune dépense validée</p>';
+
+    // Filter options
+    const cats2 = [...new Set(allDepenses.map(d => d.categorie))];
+    const catSel = document.getElementById('filter-categorie');
+    catSel.innerHTML = '<option value="">Toutes catégories</option>' + cats2.map(c => `<option value="${c}">${c}</option>`).join('');
+
+    filterDepenses();
+  }
+
+  window.filterDepenses = function() {
+    const catFilter = document.getElementById('filter-categorie').value;
+    const statFilter = document.getElementById('filter-statut').value;
+    const filtered = allDepenses.filter(d =>
+      (!catFilter || d.categorie === catFilter) &&
+      (statFilter === '' || String(d.valide) === statFilter)
+    );
+
+    document.getElementById('depenses-tbody').innerHTML = filtered.map(d => `
+      <tr>
+        <td>${formatDate(d.date)}</td>
+        <td style="color:var(--text-primary);font-weight:600">${d.libelle}</td>
+        <td><span class="badge badge-info">${d.categorie}</span></td>
+        <td style="font-weight:700;color:var(--warning)">${formatCurrency(d.montant)}</td>
+        <td style="font-size:0.8rem;color:var(--text-muted)">${d.justificatif}</td>
+        <td>${d.valide ? '<span class="badge badge-success">✅ Validée</span>' : '<span class="badge badge-warning">⏳ En attente</span>'}</td>
+        <td>${!d.valide ? `<button class="btn btn-accent btn-sm" onclick="validerDepense(${d.id})">Valider</button>` : '—'}</td>
+      </tr>
+    `).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:32px">Aucune dépense trouvée</td></tr>';
+  };
+
+  window.validerDepense = function(id) {
+    DB.update(DB.KEYS.DEPENSES, id, { valide: true });
+    Toast.show('✅ Dépense validée avec succès !', 'success');
+    renderBudget();
+  };
+
+  if (chantiers.length > 0) {
+    sel.value = chantiers[0].id;
+    renderBudget();
+  }
+</script>
+</body>
+</html>

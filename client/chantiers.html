@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mes Chantiers — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Mes Chantiers</h1>
+          <p class="page-subtitle">Suivez l'avancement de tous vos projets</p>
+        </div>
+        <a href="../rejoindre.html" class="btn btn-primary">🔑 Rejoindre un projet</a>
+      </div>
+      <div id="chantiers-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:24px"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CLIENT']);
+  const unread = Messages.getUnread(session.userId);
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CLIENT', 'chantiers', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Mes Chantiers');
+  initDashboard();
+
+  const chantiers = Chantier.getForClient(session.userId);
+
+  document.getElementById('chantiers-grid').innerHTML = chantiers.map(c => {
+    const etapes = Chantier.getEtapes(c.id);
+    const terminees = etapes.filter(e => e.statut === 'TERMINE').length;
+    const alertes = Chantier.getAlertes(c.id).filter(a => !a.resolue);
+    const depenses = Chantier.getDepenses(c.id);
+    const totalDep = depenses.filter(d => d.valide).reduce((s, d) => s + d.montant, 0);
+    return `
+      <div class="chantier-card" onclick="window.location.href='chantier.html?id=${c.id}'" style="cursor:pointer">
+        <div class="chantier-card-img">${c.emoji}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <h3 class="chantier-card-title" style="margin:0">${c.titre}</h3>
+          ${statutBadge(c.statut)}
+        </div>
+        <div class="chantier-card-meta">📍 ${c.adresse}</div>
+        <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:16px">${c.description || ''}</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px">
+          <div style="text-align:center;background:var(--bg-surface);border-radius:8px;padding:8px">
+            <div style="font-weight:700;color:var(--accent);font-size:0.9rem">${terminees}/${etapes.length}</div>
+            <div style="font-size:0.7rem;color:var(--text-muted)">Étapes</div>
+          </div>
+          <div style="text-align:center;background:var(--bg-surface);border-radius:8px;padding:8px">
+            <div style="font-weight:700;color:var(--warning);font-size:0.85rem">${formatCurrency(totalDep)}</div>
+            <div style="font-size:0.7rem;color:var(--text-muted)">Dépensé</div>
+          </div>
+          <div style="text-align:center;background:var(--bg-surface);border-radius:8px;padding:8px">
+            <div style="font-weight:700;color:${alertes.length > 0 ? 'var(--danger)' : 'var(--text-muted)'};font-size:0.9rem">${alertes.length}</div>
+            <div style="font-size:0.7rem;color:var(--text-muted)">Alertes</div>
+          </div>
+        </div>
+        <div class="chantier-card-progress">
+          <div class="chantier-card-progress-label">
+            <span>Avancement</span><span style="font-weight:700;color:var(--primary)">${c.tauxAvancement}%</span>
+          </div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${c.tauxAvancement}%"></div></div>
+        </div>
+        <div style="margin-top:12px;font-size:0.75rem;color:var(--text-muted)">
+          📅 ${formatDate(c.dateDebut)} → ${formatDate(c.dateFin)}
+        </div>
+      </div>
+    `;
+  }).join('') || `
+    <div style="grid-column:1/-1">
+      <div class="empty-state" style="padding:64px 24px">
+        <div class="empty-icon">🏗️</div>
+        <h3>Aucun chantier trouvé</h3>
+        <p style="color:var(--text-muted);margin:12px 0 24px">
+          Rejoignez un projet avec le code fourni par votre chef de chantier.
+        </p>
+        <a href="../rejoindre.html" class="btn btn-primary btn-lg">🔑 Rejoindre un projet</a>
+      </div>
+    </div>`;
+</script>
+</body>
+</html>
+

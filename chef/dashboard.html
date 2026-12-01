@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tableau de bord — Chef de Chantier — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Bonjour, <span id="user-name" class="gradient-text"></span> 👷</h1>
+          <p class="page-subtitle" id="user-subtitle"></p>
+        </div>
+        <a href="etapes.html" class="btn btn-primary">📊 Mettre à jour avancement</a>
+      </div>
+
+      <!-- KPIs -->
+      <div class="stats-grid" id="kpis"></div>
+
+      <!-- Main Grid -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:24px 0" id="main-grid">
+
+        <!-- Chantiers gérés -->
+        <div class="card" style="padding:0;overflow:hidden">
+          <div style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+            <h3 style="font-size:1rem;font-weight:700">🏗️ Chantiers gérés</h3>
+            <a href="chantiers.html" class="btn btn-ghost btn-sm">Voir tout →</a>
+          </div>
+          <div id="chantiers-list" style="padding:16px;display:flex;flex-direction:column;gap:12px"></div>
+        </div>
+
+        <!-- Actions rapides -->
+        <div class="card" style="padding:0;overflow:hidden">
+          <div style="padding:20px 24px;border-bottom:1px solid var(--border)">
+            <h3 style="font-size:1rem;font-weight:700">⚡ Actions rapides</h3>
+          </div>
+          <div style="padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <a href="etapes.html" style="text-decoration:none">
+              <div style="background:rgba(255,107,53,0.1);border:1px solid rgba(255,107,53,0.2);border-radius:12px;padding:16px;text-align:center;transition:all var(--transition);cursor:pointer" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                <div style="font-size:1.8rem;margin-bottom:8px">📊</div>
+                <div style="font-size:0.85rem;font-weight:600;color:var(--primary)">Mettre à jour<br>avancement</div>
+              </div>
+            </a>
+            <a href="depenses.html" style="text-decoration:none">
+              <div style="background:rgba(0,212,170,0.1);border:1px solid rgba(0,212,170,0.2);border-radius:12px;padding:16px;text-align:center;transition:all var(--transition);cursor:pointer" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                <div style="font-size:1.8rem;margin-bottom:8px">💰</div>
+                <div style="font-size:0.85rem;font-weight:600;color:var(--accent)">Saisir une<br>dépense</div>
+              </div>
+            </a>
+            <a href="rapports.html" style="text-decoration:none">
+              <div style="background:rgba(91,141,239,0.1);border:1px solid rgba(91,141,239,0.2);border-radius:12px;padding:16px;text-align:center;transition:all var(--transition);cursor:pointer" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                <div style="font-size:1.8rem;margin-bottom:8px">📋</div>
+                <div style="font-size:0.85rem;font-weight:600;color:var(--info)">Générer un<br>rapport</div>
+              </div>
+            </a>
+            <a href="media.html" style="text-decoration:none">
+              <div style="background:rgba(255,179,71,0.1);border:1px solid rgba(255,179,71,0.2);border-radius:12px;padding:16px;text-align:center;transition:all var(--transition);cursor:pointer" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                <div style="font-size:1.8rem;margin-bottom:8px">📸</div>
+                <div style="font-size:0.85rem;font-weight:600;color:var(--warning)">Valider les<br>médias</div>
+              </div>
+            </a>
+          </div>
+
+          <!-- Médias en attente -->
+          <div style="padding:0 16px 16px">
+            <div style="background:var(--bg-surface);border:1px solid rgba(255,179,71,0.3);border-radius:12px;padding:14px">
+              <div style="font-size:0.85rem;font-weight:600;color:var(--warning);margin-bottom:8px">⏳ Médias en attente de validation</div>
+              <div id="pending-media"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages récents -->
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+          <h3 style="font-size:1rem;font-weight:700">💬 Messages récents</h3>
+          <a href="messages.html" class="btn btn-ghost btn-sm">Ouvrir messagerie →</a>
+        </div>
+        <div id="messages-list" style="padding:16px;display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CHEF']);
+  const user = Auth.getUser();
+  const unread = Messages.getUnread(session.userId);
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CHEF', 'dashboard', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Tableau de bord Chef', 'Gérez vos chantiers efficacement');
+  initDashboard();
+
+  document.getElementById('user-name').textContent = user.prenom;
+  document.getElementById('user-subtitle').textContent = `${user.specialite || ''} · ${user.entreprise || ''}`;
+
+  const chantiers = Chantier.getForChef(session.userId);
+  const allEtapes = chantiers.flatMap(c => Chantier.getEtapes(c.id));
+  const allMedias = chantiers.flatMap(c => Chantier.getMedias(c.id));
+  const pendingMedia = allMedias.filter(m => m.statut === 'EN_ATTENTE');
+  const enCours = chantiers.filter(c => c.statut === 'EN_COURS');
+
+  // KPIs
+  document.getElementById('kpis').innerHTML = `
+    <div class="stat-card primary"><div class="stat-icon primary">🏗️</div><div class="stat-value" style="color:var(--primary)">${chantiers.length}</div><div class="stat-label">Chantiers gérés</div></div>
+    <div class="stat-card accent"><div class="stat-icon accent">📊</div><div class="stat-value" style="color:var(--accent)">${enCours.length}</div><div class="stat-label">En cours</div></div>
+    <div class="stat-card warning"><div class="stat-icon warning">⏳</div><div class="stat-value" style="color:var(--warning)">${pendingMedia.length}</div><div class="stat-label">Médias à valider</div></div>
+    <div class="stat-card danger"><div class="stat-icon danger">💬</div><div class="stat-value" style="color:var(--info)">${unread}</div><div class="stat-label">Messages non lus</div></div>
+  `;
+
+  // Chantiers
+  document.getElementById('chantiers-list').innerHTML = chantiers.map(c => `
+    <a href="etapes.html?chantierId=${c.id}" style="text-decoration:none">
+      <div style="background:var(--bg-surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;cursor:pointer;transition:all var(--transition)" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span>${c.emoji}</span>
+            <span style="font-weight:700;font-size:0.9rem;color:var(--text-primary)">${c.titre}</span>
+          </div>
+          ${statutBadge(c.statut)}
+        </div>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${c.tauxAvancement}%"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted);margin-top:6px">
+          <span>Avancement: ${c.tauxAvancement}%</span>
+          <span>Budget: ${formatCurrency(c.budgetDepense)} / ${formatCurrency(c.budgetTotal)}</span>
+        </div>
+      </div>
+    </a>
+  `).join('');
+
+  // Pending media
+  document.getElementById('pending-media').innerHTML = pendingMedia.length > 0 ? pendingMedia.slice(0, 3).map(m => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05)">
+      <div style="font-size:0.8rem;color:var(--text-secondary)">${m.emoji} ${m.description}</div>
+      <button class="btn btn-sm btn-accent" style="font-size:0.75rem;padding:4px 10px" onclick="validerMedia(${m.id})">✅ Valider</button>
+    </div>
+  `).join('') + (pendingMedia.length > 3 ? `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:8px">+${pendingMedia.length - 3} autres → <a href="media.html" style="color:var(--primary)">Voir tout</a></div>` : '')
+  : '<div style="font-size:0.85rem;color:var(--accent)">✅ Aucun média en attente</div>';
+
+  window.validerMedia = function(id) {
+    DB.update(DB.KEYS.MEDIAS, id, { statut: 'VALIDE' });
+    Toast.show('✅ Média validé !', 'success');
+    location.reload();
+  };
+
+  // Recent messages
+  const recentMsgs = DB.filter(DB.KEYS.MESSAGES, m => m.destinataireId === session.userId || m.expediteurId === session.userId)
+    .sort((a, b) => new Date(b.dateEnvoi) - new Date(a.dateEnvoi)).slice(0, 5);
+
+  document.getElementById('messages-list').innerHTML = recentMsgs.map(m => {
+    const isSent = m.expediteurId === session.userId;
+    const other = DB.findById(DB.KEYS.USERS, isSent ? m.destinataireId : m.expediteurId);
+    return `
+      <div style="display:flex;align-items:flex-start;gap:12px;padding:10px;background:${!m.lu && !isSent ? 'rgba(255,107,53,0.06)' : 'var(--bg-surface)'};border-radius:10px;border:1px solid ${!m.lu && !isSent ? 'rgba(255,107,53,0.2)' : 'var(--border)'}">
+        <div class="avatar" style="width:34px;height:34px;font-size:0.8rem;flex-shrink:0">${getInitials(other?.prenom, other?.nom)}</div>
+        <div style="flex:1;overflow:hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
+            <span style="font-size:0.85rem;font-weight:600">${other?.prenom} ${other?.nom}</span>
+            <span style="font-size:0.75rem;color:var(--text-muted)">${timeAgo(m.dateEnvoi)}</span>
+          </div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${isSent ? '↗ ' : '↙ '}${m.contenu}</div>
+        </div>
+        ${!m.lu && !isSent ? '<div style="width:8px;height:8px;background:var(--primary);border-radius:50%;margin-top:4px;flex-shrink:0"></div>' : ''}
+      </div>
+    `;
+  }).join('') || '<div class="empty-state"><div class="empty-icon">💬</div><p>Aucun message</p></div>';
+
+  if (window.innerWidth < 768) document.getElementById('main-grid').style.gridTemplateColumns = '1fr';
+</script>
+</body>
+</html>

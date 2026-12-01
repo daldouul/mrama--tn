@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MRAMA.TN — Gérez vos chantiers en Tunisie depuis l'étranger</title>
+  <meta name="description" content="MRAMA.TN est la plateforme digitale qui permet aux Tunisiens résidant à l'étranger de suivre et contrôler leurs chantiers en Tunisie en temps réel.">
+  <link rel="stylesheet" href="css/main.css">
+  <style>
+    /* --- Navbar --- */
+    .navbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      padding: 16px 0;
+      background: rgba(8,8,18,0.7);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      transition: all var(--transition);
+    }
+    .navbar .container { display: flex; align-items: center; justify-content: space-between; }
+    .nav-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .nav-logo-icon {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+      box-shadow: 0 4px 15px var(--primary-glow);
+    }
+    .nav-logo-text { font-size: 1.4rem; font-weight: 900; letter-spacing: -0.5px; }
+    .nav-links { display: flex; align-items: center; gap: 32px; }
+    .nav-links a { font-size: 0.9rem; font-weight: 500; color: var(--text-secondary); transition: color var(--transition); text-decoration: none; }
+    .nav-links a:hover { color: var(--text-primary); }
+    .nav-actions { display: flex; align-items: center; gap: 12px; }
+
+    /* --- Hero --- */
+    .hero {
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      overflow: hidden;
+      padding: 120px 0 80px;
+    }
+    .hero-content { text-align: center; max-width: 800px; margin: 0 auto; position: relative; z-index: 1; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(255,107,53,0.1);
+      border: 1px solid rgba(255,107,53,0.3);
+      border-radius: 999px;
+      padding: 8px 20px;
+      font-size: 0.85rem; font-weight: 600; color: var(--primary);
+      margin-bottom: 28px;
+      animation: fadeIn 0.5s ease;
+    }
+    .hero h1 {
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
+      font-weight: 900;
+      line-height: 1.1;
+      margin-bottom: 24px;
+      animation: slideUp 0.6s ease 0.1s both;
+    }
+    .hero p {
+      font-size: 1.15rem;
+      color: var(--text-secondary);
+      max-width: 600px;
+      margin: 0 auto 40px;
+      line-height: 1.8;
+      animation: slideUp 0.6s ease 0.2s both;
+    }
+    .hero-actions {
+      display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap;
+      animation: slideUp 0.6s ease 0.3s both;
+    }
+    .hero-stats {
+      display: flex; justify-content: center; gap: 48px;
+      margin-top: 64px; flex-wrap: wrap;
+      animation: slideUp 0.6s ease 0.4s both;
+    }
+    .hero-stat { text-align: center; }
+    .hero-stat-value { font-size: 2rem; font-weight: 800; }
+    .hero-stat-label { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+
+    /* --- Hero Visual --- */
+    .hero-visual {
+      position: relative; z-index: 1;
+      margin-top: 80px;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+      animation: slideUp 0.8s ease 0.5s both;
+      background: var(--bg-card);
+      max-width: 900px; margin: 80px auto 0;
+    }
+    .hero-visual-header {
+      background: rgba(255,255,255,0.03);
+      padding: 14px 20px;
+      display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .win-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .hero-visual-body { padding: 24px; }
+
+    /* --- Mock Dashboard in Hero --- */
+    .mock-kpis { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 20px; }
+    .mock-kpi {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .mock-kpi-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; margin-bottom: 6px; }
+    .mock-kpi-value { font-size: 1.3rem; font-weight: 800; }
+    .mock-bars { display: flex; flex-direction: column; gap: 12px; }
+    .mock-bar-row { display: flex; align-items: center; gap: 12px; font-size: 0.8rem; color: var(--text-secondary); }
+    .mock-bar-label { width: 140px; flex-shrink: 0; }
+    .mock-bar-track { flex: 1; height: 8px; background: rgba(255,255,255,0.06); border-radius: 999px; overflow: hidden; }
+    .mock-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+    .mock-bar-pct { width: 36px; text-align: right; font-weight: 600; }
+
+    /* --- Features Section --- */
+    .features { padding: 100px 0; position: relative; }
+    .section-title { text-align: center; margin-bottom: 64px; }
+    .section-tag {
+      display: inline-block;
+      background: rgba(0,212,170,0.1);
+      color: var(--accent);
+      border: 1px solid rgba(0,212,170,0.3);
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 0.8rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1px;
+      margin-bottom: 16px;
+    }
+    .features-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; }
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      transition: all var(--transition);
+      position: relative; overflow: hidden;
+    }
+    .feature-card:hover { border-color: var(--primary); transform: translateY(-6px); box-shadow: 0 20px 50px rgba(255,107,53,0.1); }
+    .feature-icon { font-size: 2.5rem; margin-bottom: 20px; display: block; }
+    .feature-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 12px; }
+    .feature-desc { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.7; }
+
+    /* --- Roles Section --- */
+    .roles { padding: 80px 0; }
+    .roles-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; margin-top: 48px; }
+    .role-card {
+      border-radius: 20px; padding: 36px 28px;
+      position: relative; overflow: hidden;
+      border: 1px solid var(--border);
+      transition: all var(--transition);
+    }
+    .role-card:hover { transform: translateY(-4px); }
+    .role-card.client { background: linear-gradient(135deg, rgba(255,107,53,0.1), rgba(255,107,53,0.03)); border-color: rgba(255,107,53,0.2); }
+    .role-card.chef { background: linear-gradient(135deg, rgba(91,141,239,0.1), rgba(91,141,239,0.03)); border-color: rgba(91,141,239,0.2); }
+    .role-card.ouvrier { background: linear-gradient(135deg, rgba(0,212,170,0.1), rgba(0,212,170,0.03)); border-color: rgba(0,212,170,0.2); }
+    .role-emoji { font-size: 3rem; margin-bottom: 16px; }
+    .role-title { font-size: 1.3rem; font-weight: 800; margin-bottom: 12px; }
+    .role-desc { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.7; }
+    .role-perms { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .role-perms li { font-size: 0.85rem; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+
+    /* --- Demo Accounts --- */
+    .demo { padding: 80px 0; }
+    .demo-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 48px;
+      text-align: center;
+    }
+    .demo-accounts { display: flex; justify-content: center; gap: 24px; margin: 32px 0; flex-wrap: wrap; }
+    .demo-account {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 28px;
+      min-width: 220px;
+      transition: all var(--transition);
+      cursor: pointer;
+    }
+    .demo-account:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .demo-account-role { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+    .demo-account-info { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.8; }
+    .demo-account-info strong { color: var(--text-primary); font-weight: 600; display: block; }
+
+    /* --- Footer --- */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+    footer .footer-logo { font-size: 1.2rem; font-weight: 900; margin-bottom: 8px; }
+
+    @media (max-width: 768px) {
+      .features-grid, .roles-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+      .mock-kpis { grid-template-columns: repeat(2,1fr); }
+      .hero-stats { gap: 24px; }
+      .demo-card { padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Background Orbs -->
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+  <div class="bg-orb bg-orb-3"></div>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="container">
+      <a href="index.html" class="nav-logo">
+        <div class="nav-logo-icon">🏗️</div>
+        <span class="nav-logo-text gradient-text">MRAMA.TN</span>
+      </a>
+      <div class="nav-links">
+        <a href="#fonctionnalites">Fonctionnalités</a>
+        <a href="#roles">Accès</a>
+        <a href="#demo">Démo</a>
+      </div>
+      <div class="nav-actions">
+        <a href="login.html" class="btn btn-ghost btn-sm">Se connecter</a>
+        <a href="register.html" class="btn btn-primary btn-sm">Commencer</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-content">
+        <div class="hero-badge">🇹🇳 Pour les Tunisiens de la diaspora</div>
+        <h1>Gérez votre chantier en <span class="gradient-text">Tunisie</span> depuis n'importe où</h1>
+        <p>MRAMA.TN vous offre une visibilité complète et en temps réel sur vos projets immobiliers. Photos géolocalisées, suivi budgétaire, rapports automatiques — tout sous contrôle.</p>
+        <div class="hero-actions">
+          <a href="register.html" class="btn btn-primary btn-lg">Créer un compte gratuit →</a>
+          <a href="login.html" class="btn btn-ghost btn-lg">Voir la démo</a>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <div class="hero-stat-value gradient-text">100%</div>
+            <div class="hero-stat-label">Transparence</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value gradient-text">3</div>
+            <div class="hero-stat-label">Rôles intégrés</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value gradient-text">24/7</div>
+            <div class="hero-stat-label">Suivi en temps réel</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-value gradient-text">GPS</div>
+            <div class="hero-stat-label">Preuves vérifiables</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mock Dashboard Preview -->
+      <div class="hero-visual">
+        <div class="hero-visual-header">
+          <div class="win-dot" style="background:#FF5F57"></div>
+          <div class="win-dot" style="background:#FEBC2E"></div>
+          <div class="win-dot" style="background:#28C840"></div>
+          <span style="flex:1;text-align:center;font-size:0.8rem;color:var(--text-muted)">MRAMA.TN — Tableau de bord</span>
+        </div>
+        <div class="hero-visual-body">
+          <div class="mock-kpis">
+            <div class="mock-kpi">
+              <div class="mock-kpi-label">Chantiers actifs</div>
+              <div class="mock-kpi-value" style="color:var(--primary)">2</div>
+            </div>
+            <div class="mock-kpi">
+              <div class="mock-kpi-label">Budget total</div>
+              <div class="mock-kpi-value" style="color:var(--accent)">430 000 DT</div>
+            </div>
+            <div class="mock-kpi">
+              <div class="mock-kpi-label">Avancement moyen</div>
+              <div class="mock-kpi-value" style="color:var(--info)">52%</div>
+            </div>
+            <div class="mock-kpi">
+              <div class="mock-kpi-label">Alertes</div>
+              <div class="mock-kpi-value" style="color:var(--warning)">3</div>
+            </div>
+          </div>
+          <div class="mock-bars">
+            <div class="mock-bar-row">
+              <div class="mock-bar-label">Villa La Marsa</div>
+              <div class="mock-bar-track"><div class="mock-bar-fill" style="width:52%"></div></div>
+              <div class="mock-bar-pct">52%</div>
+            </div>
+            <div class="mock-bar-row">
+              <div class="mock-bar-label">Duplex Ennasr</div>
+              <div class="mock-bar-track"><div class="mock-bar-fill" style="width:25%"></div></div>
+              <div class="mock-bar-pct">25%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features" id="fonctionnalites">
+    <div class="container">
+      <div class="section-title">
+        <div class="section-tag">Fonctionnalités</div>
+        <h2>Tout ce dont vous avez besoin</h2>
+        <p>Une plateforme complète pensée pour la gestion à distance</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card">
+          <span class="feature-icon">📊</span>
+          <h3 class="feature-title">Suivi en temps réel</h3>
+          <p class="feature-desc">Consultez l'avancement de chaque étape de votre chantier avec un tableau de bord clair et des indicateurs visuels.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">📸</span>
+          <h3 class="feature-title">Preuves vérifiables</h3>
+          <p class="feature-desc">Photos et vidéos avec horodatage automatique et géolocalisation GPS pour une transparence totale.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">💰</span>
+          <h3 class="feature-title">Gestion budgétaire</h3>
+          <p class="feature-desc">Suivez chaque dépense, validez les factures et recevez une alerte instantanée en cas de dépassement de budget.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">📋</span>
+          <h3 class="feature-title">Rapports automatiques</h3>
+          <p class="feature-desc">Générez des rapports d'avancement hebdomadaires ou mensuels exportables en PDF en quelques clics.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">🔔</span>
+          <h3 class="feature-title">Alertes intelligentes</h3>
+          <p class="feature-desc">Soyez notifié immédiatement en cas de retard, de problème ou de dépassement budgétaire sur votre chantier.</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">💬</span>
+          <h3 class="feature-title">Communication centralisée</h3>
+          <p class="feature-desc">Messagerie intégrée entre vous, le chef de chantier et les ouvriers — tout l'historique en un seul endroit.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Roles -->
+  <section class="roles" id="roles">
+    <div class="container">
+      <div class="section-title">
+        <div class="section-tag">3 Rôles</div>
+        <h2>Chaque intervenant à sa place</h2>
+        <p>Une interface adaptée pour chaque profil</p>
+      </div>
+      <div class="roles-grid">
+        <div class="role-card client">
+          <div class="role-emoji">🧳</div>
+          <h3 class="role-title">Client (Diaspora)</h3>
+          <p class="role-desc">Vous résidez à l'étranger et souhaitez suivre votre projet immobilier en Tunisie sans vous déplacer.</p>
+          <ul class="role-perms">
+            <li>✅ Visualiser l'avancement</li>
+            <li>✅ Consulter photos & vidéos</li>
+            <li>✅ Suivre les dépenses</li>
+            <li>✅ Lire les rapports</li>
+            <li>✅ Valider les dépenses</li>
+            <li>✅ Communiquer avec le chef</li>
+          </ul>
+        </div>
+        <div class="role-card chef">
+          <div class="role-emoji">👷</div>
+          <h3 class="role-title">Chef de Chantier</h3>
+          <p class="role-desc">Vous gérez le chantier sur place et êtes responsable du reporting et de la coordination des équipes.</p>
+          <ul class="role-perms">
+            <li>✅ Mettre à jour les étapes</li>
+            <li>✅ Saisir les dépenses</li>
+            <li>✅ Générer des rapports</li>
+            <li>✅ Valider les médias</li>
+            <li>✅ Signaler des problèmes</li>
+            <li>✅ Gérer les alertes</li>
+          </ul>
+        </div>
+        <div class="role-card ouvrier">
+          <div class="role-emoji">🔨</div>
+          <h3 class="role-title">Ouvrier</h3>
+          <p class="role-desc">Vous travaillez sur le chantier et documentez les travaux réalisés au quotidien.</p>
+          <ul class="role-perms">
+            <li>✅ Soumettre des photos GPS</li>
+            <li>✅ Soumettre des vidéos</li>
+            <li>✅ Documenter les travaux</li>
+            <li>✅ Voir ses soumissions</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Demo Accounts -->
+  <section class="demo" id="demo">
+    <div class="container">
+      <div class="demo-card">
+        <div class="section-tag">Démo interactive</div>
+        <h2 style="margin:16px 0 8px">Essayez MRAMA.TN maintenant</h2>
+        <p>Connectez-vous avec un compte de démonstration pour explorer toutes les fonctionnalités</p>
+        <div class="demo-accounts">
+          <div class="demo-account" onclick="loginAs('client@demo.tn', 'demo123')">
+            <div class="demo-account-role" style="color:var(--primary)">🧳 Client</div>
+            <div class="demo-account-info">
+              <strong>Karim Ben Salem</strong>
+              client@demo.tn<br>Mot de passe: demo123
+            </div>
+          </div>
+          <div class="demo-account" onclick="loginAs('chef@demo.tn', 'demo123')">
+            <div class="demo-account-role" style="color:var(--info)">👷 Chef de chantier</div>
+            <div class="demo-account-info">
+              <strong>Amine Mansouri</strong>
+              chef@demo.tn<br>Mot de passe: demo123
+            </div>
+          </div>
+          <div class="demo-account" onclick="loginAs('ouvrier@demo.tn', 'demo123')">
+            <div class="demo-account-role" style="color:var(--accent)">🔨 Ouvrier</div>
+            <div class="demo-account-info">
+              <strong>Mohamed Trabelsi</strong>
+              ouvrier@demo.tn<br>Mot de passe: demo123
+            </div>
+          </div>
+        </div>
+        <a href="register.html" class="btn btn-primary btn-lg">Créer mon compte →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <div class="footer-logo gradient-text">MRAMA.TN</div>
+      <p>Plateforme de gestion de chantiers à distance — Pour les Tunisiens du monde entier</p>
+      <p style="margin-top:8px;color:var(--text-muted);font-size:0.8rem">© 2024 MRAMA.TN — Projet académique 2BID</p>
+    </div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script>
+    function loginAs(email, password) {
+      seedData();
+      const result = Auth.login(email, password);
+      if (result.success) {
+        const role = result.session.role;
+        if (role === 'CLIENT') window.location.href = 'client/dashboard.html';
+        else if (role === 'CHEF') window.location.href = 'chef/dashboard.html';
+        else if (role === 'OUVRIER') window.location.href = 'ouvrier/dashboard.html';
+      }
+    }
+
+    // Animate elements on scroll
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) { e.target.style.animation = 'slideUp 0.6s ease forwards'; }
+      });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll('.feature-card, .role-card').forEach(el => {
+      el.style.opacity = '0';
+      observer.observe(el);
+    });
+  </script>
+</body>
+</html>

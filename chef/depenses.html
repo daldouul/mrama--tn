@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestion Dépenses — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Gestion des Dépenses</h1>
+          <p class="page-subtitle">Saisissez et suivez toutes les dépenses du chantier</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select class="form-select" id="chantier-select" style="width:auto" onchange="loadDepenses()"></select>
+          <button class="btn btn-primary" onclick="openAddDepense()">+ Nouvelle dépense</button>
+        </div>
+      </div>
+
+      <!-- Budget Bar -->
+      <div id="budget-bar" style="margin-bottom:24px"></div>
+
+      <!-- Depenses Table -->
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:20px 24px;border-bottom:1px solid var(--border)">
+          <h3 style="font-size:1rem;font-weight:700">📋 Dépenses enregistrées</h3>
+        </div>
+        <div class="table-wrap" style="border-radius:0;border:none">
+          <table>
+            <thead><tr>
+              <th>Date</th><th>Libellé</th><th>Catégorie</th>
+              <th>Montant</th><th>Justificatif</th><th>Statut</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="depenses-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CHEF']);
+  const unread = Messages.getUnread(session.userId);
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CHEF', 'depenses', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Gestion des Dépenses');
+  initDashboard();
+
+  const chantiers = Chantier.getForChef(session.userId);
+  const sel = document.getElementById('chantier-select');
+  chantiers.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id; opt.textContent = c.emoji + ' ' + c.titre;
+    sel.appendChild(opt);
+  });
+
+  function loadDepenses() {
+    const cId = parseInt(sel.value);
+    const c = chantiers.find(x => x.id === cId);
+    if (!c) return;
+
+    const depenses = Chantier.getDepenses(cId);
+    const totalValide = depenses.filter(d => d.valide).reduce((s, d) => s + d.montant, 0);
+    const totalAttente = depenses.filter(d => !d.valide).reduce((s, d) => s + d.montant, 0);
+    const restant = c.budgetTotal - totalValide;
+    const pct = Math.min(Math.round((totalValide / c.budgetTotal) * 100), 100);
+    const color = pct > 90 ? 'var(--danger)' : pct > 70 ? 'var(--warning)' : 'var(--accent)';
+
+    document.getElementById('budget-bar').innerHTML = `
+      <div style="background:var(--bg-card);border:1px solid ${pct > 90 ? 'rgba(255,71,87,0.3)' : 'var(--border)'};border-radius:16px;padding:24px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:12px">
+          <div>
+            <span style="font-weight:700;font-size:1rem">${c.emoji} Budget: ${formatCurrency(c.budgetTotal)}</span>
+            ${pct > 90 ? '<span class="badge badge-danger" style="margin-left:12px">⚠️ Budget critique</span>' : ''}
+          </div>
+          <div style="display:flex;gap:24px">
+            <div style="text-align:right"><div style="font-weight:700;color:${color}">${formatCurrency(totalValide)}</div><div style="font-size:0.75rem;color:var(--text-muted)">Dépensé</div></div>
+            <div style="text-align:right"><div style="font-weight:700;color:var(--warning)">${formatCurrency(totalAttente)}</div><div style="font-size:0.75rem;color:var(--text-muted)">En attente</div></div>
+            <div style="text-align:right"><div style="font-weight:700;color:${restant < 0 ? 'var(--danger)' : 'var(--accent)'}">${formatCurrency(restant)}</div><div style="font-size:0.75rem;color:var(--text-muted)">Restant</div></div>
+          </div>
+        </div>
+        <div class="progress-bar-wrap" style="height:10px">
+          <div style="height:100%;border-radius:999px;background:${color};width:${pct}%;transition:width 1s ease"></div>
+        </div>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:6px">${pct}% du budget utilisé</div>
+      </div>
+    `;
+
+    document.getElementById('depenses-tbody').innerHTML = depenses.sort((a, b) => new Date(b.date) - new Date(a.date)).map(d => `
+      <tr>
+        <td>${formatDate(d.date)}</td>
+        <td style="color:var(--text-primary);font-weight:600">${d.libelle}</td>
+        <td><span class="badge badge-info">${d.categorie}</span></td>
+        <td style="font-weight:700;color:var(--warning)">${formatCurrency(d.montant)}</td>
+        <td style="font-size:0.8rem;color:var(--text-muted);max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${d.justificatif || '—'}</td>
+        <td>${d.valide ? '<span class="badge badge-success">✅ Validée</span>' : '<span class="badge badge-warning">⏳ En attente</span>'}</td>
+        <td>
+          <div style="display:flex;gap:6px">
+            ${!d.valide ? `<button class="btn btn-accent btn-sm" onclick="validerDepense(${d.id})">✅</button>` : ''}
+            <button class="btn btn-ghost btn-sm" onclick="deleteDepense(${d.id})">🗑️</button>
+          </div>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:32px">Aucune dépense enregistrée</td></tr>';
+  }
+
+  window.validerDepense = function(id) {
+    DB.update(DB.KEYS.DEPENSES, id, { valide: true });
+    Toast.show('✅ Dépense validée !', 'success');
+    loadDepenses();
+  };
+
+  window.deleteDepense = function(id) {
+    if (confirm('Supprimer cette dépense ?')) {
+      DB.delete(DB.KEYS.DEPENSES, id);
+      Toast.show('🗑️ Dépense supprimée', 'info');
+      loadDepenses();
+    }
+  };
+
+  window.openAddDepense = function() {
+    const cId = parseInt(sel.value);
+    const c = chantiers.find(x => x.id === cId);
+    openModal(`
+      <div class="modal" style="max-width:520px">
+        <div class="modal-header">
+          <h3>💰 Nouvelle dépense — ${c?.emoji} ${c?.titre}</h3>
+          <button onclick="this.closest('.modal-overlay').remove()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.2rem">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group"><label class="form-label">Libellé</label><input type="text" id="dep-libelle" class="form-input" placeholder="Ex: Ciment & Sable - Fournisseur X" required></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="form-group"><label class="form-label">Montant (DT)</label><input type="number" id="dep-montant" class="form-input" placeholder="0" min="0" required></div>
+            <div class="form-group"><label class="form-label">Catégorie</label>
+              <select id="dep-categorie" class="form-select">
+                <option>Matériaux</option><option>Main d'œuvre</option><option>Équipement</option>
+                <option>Travaux</option><option>Transport</option><option>Autre</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group"><label class="form-label">Date</label><input type="date" id="dep-date" class="form-input" value="${new Date().toISOString().split('T')[0]}"></div>
+          <div class="form-group"><label class="form-label">Justificatif (référence facture)</label><input type="text" id="dep-justif" class="form-input" placeholder="Ex: Facture n°2024-xxx"></div>
+          <div id="budget-warning" style="display:none;margin-top:8px;padding:12px;background:rgba(255,71,87,0.1);border:1px solid rgba(255,71,87,0.3);border-radius:10px;font-size:0.85rem;color:var(--danger)"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="saveDepense(${cId})">Enregistrer la dépense</button>
+          <button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">Annuler</button>
+        </div>
+      </div>
+    `);
+
+    // Check budget on amount input
+    document.getElementById('dep-montant').addEventListener('input', function() {
+      const montant = parseFloat(this.value) || 0;
+      const restant = Chantier.getBudgetRestant(cId);
+      const warning = document.getElementById('budget-warning');
+      if (montant > restant) {
+        warning.style.display = 'block';
+        warning.innerHTML = `⚠️ DÉPASSEMENT DE BUDGET ! Cette dépense (${formatCurrency(montant)}) dépasse le budget restant (${formatCurrency(restant)}). Une alerte sera envoyée au client.`;
+      } else {
+        warning.style.display = 'none';
+      }
+    });
+  };
+
+  window.saveDepense = function(chantierId) {
+    const libelle = document.getElementById('dep-libelle').value.trim();
+    const montant = parseFloat(document.getElementById('dep-montant').value);
+    if (!libelle || !montant) return Toast.show('Veuillez remplir tous les champs obligatoires', 'error');
+
+    const restant = Chantier.getBudgetRestant(chantierId);
+    const depasse = montant > restant;
+
+    const newDep = {
+      id: DB.nextId(DB.KEYS.DEPENSES), chantierId,
+      libelle,
+      montant,
+      categorie: document.getElementById('dep-categorie').value,
+      date: document.getElementById('dep-date').value,
+      justificatif: document.getElementById('dep-justif').value.trim(),
+      valide: false,
+      chefId: session.userId
+    };
+    DB.push(DB.KEYS.DEPENSES, newDep);
+
+    // Create budget alert if exceeded
+    if (depasse) {
+      DB.push(DB.KEYS.ALERTES, {
+        id: DB.nextId(DB.KEYS.ALERTES),
+        chantierId,
+        type: 'DEPASSE_BUDGET',
+        message: `Dépassement de budget détecté : dépense "${libelle}" de ${formatCurrency(montant)} alors que le budget restant est de ${formatCurrency(restant)}.`,
+        dateCreation: new Date().toISOString(),
+        resolue: false,
+        gravite: 'HAUTE',
+        chefId: session.userId
+      });
+      Toast.show('⚠️ Dépense enregistrée — Alerte dépassement budget envoyée au client !', 'warning');
+    } else {
+      Toast.show('✅ Dépense enregistrée — En attente de validation client', 'success');
+    }
+
+    document.querySelector('.modal-overlay').remove();
+    loadDepenses();
+  };
+
+  if (chantiers.length > 0) loadDepenses();
+</script>
+</body>
+</html>

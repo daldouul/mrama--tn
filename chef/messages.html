@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Messages — Chef — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <style>
+    .chat-layout { display: grid; grid-template-columns: 280px 1fr; height: calc(100vh - 130px); border-radius: 16px; overflow: hidden; border: 1px solid var(--border); }
+    .chat-sidebar { background: var(--bg-card); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+    .chat-sidebar-header { padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 700; }
+    .conv-item { padding: 14px 20px; cursor: pointer; transition: all var(--transition); border-bottom: 1px solid rgba(255,255,255,0.04); display: flex; align-items: center; gap: 12px; }
+    .conv-item:hover { background: var(--bg-glass); }
+    .conv-item.active { background: rgba(255,107,53,0.1); border-left: 3px solid var(--primary); }
+    .conv-name { font-weight: 600; font-size: 0.9rem; }
+    .conv-preview { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+    .chat-main { display: flex; flex-direction: column; background: var(--bg-surface); }
+    .chat-header { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 14px; background: var(--bg-card); }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .message-bubble { max-width: 65%; padding: 12px 16px; border-radius: 16px; font-size: 0.9rem; line-height: 1.5; }
+    .message-bubble.sent { align-self: flex-end; background: linear-gradient(135deg, var(--info), #4470d4); color: white; border-bottom-right-radius: 4px; }
+    .message-bubble.received { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); border-bottom-left-radius: 4px; }
+    .message-time { font-size: 0.7rem; opacity: 0.7; margin-top: 4px; }
+    .chat-input { padding: 16px 20px; border-top: 1px solid var(--border); display: flex; gap: 12px; background: var(--bg-card); }
+    .chat-input textarea { flex: 1; background: var(--bg-input); border: 1.5px solid var(--border); border-radius: 12px; color: var(--text-primary); font-family: var(--font-body); font-size: 0.9rem; padding: 12px 16px; resize: none; min-height: 44px; max-height: 120px; outline: none; }
+    .chat-input textarea:focus { border-color: var(--info); }
+    .no-conv { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); gap: 12px; }
+    @media (max-width: 768px) { .chat-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content" style="padding-bottom:0">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Messages</h1>
+          <p class="page-subtitle">Répondez aux questions de vos clients</p>
+        </div>
+      </div>
+      <div class="chat-layout">
+        <div class="chat-sidebar">
+          <div class="chat-sidebar-header">💬 Conversations clients</div>
+          <div id="conv-list" style="flex:1;overflow-y:auto"></div>
+        </div>
+        <div class="chat-main" id="chat-main">
+          <div class="no-conv"><span style="font-size:3rem">💬</span><p>Sélectionnez une conversation</p></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CHEF']);
+  const unread = Messages.getUnread(session.userId);
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CHEF', 'messages', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Messages');
+  initDashboard();
+
+  const chantiers = Chantier.getForChef(session.userId);
+  const convList = document.getElementById('conv-list');
+  let activeConv = null;
+
+  chantiers.forEach(c => {
+    const client = DB.findById(DB.KEYS.USERS, c.clientId);
+    if (!client) return;
+    const msgs = Messages.getConversation(session.userId, client.id, c.id);
+    const lastMsg = msgs[msgs.length - 1];
+    const unreadCount = msgs.filter(m => m.destinataireId === session.userId && !m.lu).length;
+    const item = document.createElement('div');
+    item.className = 'conv-item';
+    item.innerHTML = `
+      <div class="avatar" style="width:40px;height:40px;font-size:0.9rem">${getInitials(client.prenom, client.nom)}</div>
+      <div style="flex:1;overflow:hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <span class="conv-name">${client.prenom} ${client.nom}</span>
+          ${unreadCount > 0 ? `<span style="background:var(--danger);color:white;font-size:0.65rem;font-weight:700;padding:2px 7px;border-radius:999px">${unreadCount}</span>` : ''}
+        </div>
+        <div class="conv-preview">${c.emoji} ${c.titre}</div>
+        ${lastMsg ? `<div class="conv-preview" style="font-size:0.75rem">${lastMsg.contenu.substring(0,35)}...</div>` : ''}
+      </div>
+    `;
+    item.addEventListener('click', () => {
+      document.querySelectorAll('.conv-item').forEach(el => el.classList.remove('active'));
+      item.classList.add('active');
+      activeConv = { chantier: c, client };
+      const allMsgs = DB.get(DB.KEYS.MESSAGES);
+      allMsgs.forEach(m => { if (m.chantierId === c.id && m.destinataireId === session.userId) m.lu = true; });
+      DB.set(DB.KEYS.MESSAGES, allMsgs);
+      renderChat();
+    });
+    convList.appendChild(item);
+  });
+
+  function renderChat() {
+    if (!activeConv) return;
+    const { chantier, client } = activeConv;
+    const msgs = Messages.getConversation(session.userId, client.id, chantier.id);
+    document.getElementById('chat-main').innerHTML = `
+      <div class="chat-header">
+        <div class="avatar" style="width:40px;height:40px;font-size:0.9rem">${getInitials(client.prenom, client.nom)}</div>
+        <div>
+          <div style="font-weight:700">${client.prenom} ${client.nom}</div>
+          <div style="font-size:0.8rem;color:var(--text-muted)">${chantier.emoji} ${chantier.titre} · ${client.paysResidence || 'Client'}</div>
+        </div>
+        <span class="badge badge-primary" style="margin-left:auto">🧳 Client diaspora</span>
+      </div>
+      <div class="chat-messages" id="chat-messages">
+        ${msgs.map(m => {
+          const isSent = m.expediteurId === session.userId;
+          return `<div style="display:flex;flex-direction:column;${isSent ? 'align-items:flex-end' : 'align-items:flex-start'}">
+            <div class="message-bubble ${isSent ? 'sent' : 'received'}">${m.contenu}</div>
+            <div class="message-time">${formatDateTime(m.dateEnvoi)}</div>
+          </div>`;
+        }).join('') || '<div style="text-align:center;color:var(--text-muted);margin:auto">Démarrez la conversation 👋</div>'}
+      </div>
+      <div class="chat-input">
+        <textarea id="msg-input" placeholder="Répondre au client..." rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"></textarea>
+        <button class="btn btn-primary" onclick="sendMsg()" style="align-self:flex-end">➤</button>
+      </div>
+    `;
+    const chatMsgs = document.getElementById('chat-messages');
+    chatMsgs.scrollTop = chatMsgs.scrollHeight;
+  }
+
+  window.sendMsg = function() {
+    const input = document.getElementById('msg-input');
+    const text = input?.value.trim();
+    if (!text || !activeConv) return;
+    Messages.send(session.userId, activeConv.client.id, activeConv.chantier.id, text);
+    input.value = '';
+    renderChat();
+  };
+</script>
+</body>
+</html>

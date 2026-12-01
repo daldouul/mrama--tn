@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chantiers — Chef — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Chantiers gérés</h1>
+          <p class="page-subtitle">Vue d'ensemble de tous vos projets</p>
+        </div>
+        <a href="nouveau-chantier.html" class="btn btn-primary">➕ Nouveau chantier</a>
+      </div>
+      <div id="chantiers-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:24px"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CHEF']);
+  const unread = Messages.getUnread(session.userId);
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CHEF', 'chantiers', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Chantiers gérés');
+  initDashboard();
+
+  function renderChantiers() {
+    const chantiers = Chantier.getForChef(session.userId);
+    document.getElementById('chantiers-grid').innerHTML = chantiers.map(c => {
+      const etapes = Chantier.getEtapes(c.id);
+      const terminees = etapes.filter(e => e.statut === 'TERMINE').length;
+      const medias = Chantier.getMedias(c.id);
+      const pendingMedia = medias.filter(m => m.statut === 'EN_ATTENTE');
+      const client = DB.findById(DB.KEYS.USERS, c.clientId);
+      const depenses = Chantier.getDepenses(c.id);
+      const totalDep = depenses.filter(d => d.valide).reduce((s, d) => s + d.montant, 0);
+      const ouvrierCount = Array.isArray(c.ouvrierIds) ? c.ouvrierIds.length : 0;
+      const code = c.codeAcces || '—';
+
+      return `
+        <div class="chantier-card">
+          <div class="chantier-card-img">${c.emoji}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <h3 class="chantier-card-title" style="margin:0;font-size:1rem">${c.titre}</h3>
+            ${statutBadge(c.statut)}
+          </div>
+          <div class="chantier-card-meta">📍 ${c.adresse}</div>
+
+          <div style="background:var(--bg-surface);border-radius:10px;padding:12px;margin:12px 0;font-size:0.85rem">
+            <div style="display:flex;align-items:center;gap:8px;color:var(--text-secondary)">
+              <div class="avatar" style="width:28px;height:28px;font-size:0.7rem">${getInitials(client?.prenom, client?.nom)}</div>
+              <span>${client?.prenom} ${client?.nom} · ${client?.paysResidence || 'Client'}</span>
+            </div>
+          </div>
+
+          <!-- Code d'accès -->
+          <div style="background:linear-gradient(135deg,rgba(255,107,53,0.1),rgba(0,212,170,0.08));border:1px solid rgba(255,107,53,0.25);border-radius:12px;padding:14px;margin-bottom:12px">
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:6px;font-weight:600">🔑 CODE D'ACCÈS OUVRIERS</div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span id="code-${c.id}" style="font-family:'Courier New',monospace;font-size:1.1rem;font-weight:800;letter-spacing:3px;color:var(--primary);flex:1">${code}</span>
+              <button onclick="copierCode('${code}','${c.id}')" id="copy-btn-${c.id}" class="btn btn-ghost btn-sm" title="Copier" style="padding:6px 10px">📋</button>
+              <button onclick="regenCode(${c.id})" class="btn btn-ghost btn-sm" title="Régénérer" style="padding:6px 10px">🔄</button>
+            </div>
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px">
+              👷 ${ouvrierCount} ouvrier${ouvrierCount !== 1 ? 's' : ''} sur ce chantier
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;font-size:0.8rem">
+            <div style="background:var(--bg-surface);border-radius:8px;padding:8px;text-align:center">
+              <div style="font-weight:700;color:var(--accent)">${terminees}/${etapes.length}</div>
+              <div style="color:var(--text-muted)">Étapes</div>
+            </div>
+            <div style="background:var(--bg-surface);border-radius:8px;padding:8px;text-align:center">
+              <div style="font-weight:700;color:${pendingMedia.length > 0 ? 'var(--warning)' : 'var(--accent)'}">
+                ${pendingMedia.length > 0 ? pendingMedia.length + ' ⏳' : '0 ✅'}
+              </div>
+              <div style="color:var(--text-muted)">Médias</div>
+            </div>
+            <div style="background:var(--bg-surface);border-radius:8px;padding:8px;text-align:center">
+              <div style="font-weight:700;color:var(--warning);font-size:0.75rem">${formatCurrency(totalDep)}</div>
+              <div style="color:var(--text-muted)">Dépensé</div>
+            </div>
+            <div style="background:var(--bg-surface);border-radius:8px;padding:8px;text-align:center">
+              <div style="font-weight:700;color:var(--primary)">${c.tauxAvancement}%</div>
+              <div style="color:var(--text-muted)">Avancement</div>
+            </div>
+          </div>
+
+          <div class="progress-bar-wrap" style="margin-bottom:12px">
+            <div class="progress-bar-fill" style="width:${c.tauxAvancement}%"></div>
+          </div>
+
+          <div style="display:flex;gap:8px">
+            <a href="etapes.html?chantierId=${c.id}" class="btn btn-primary btn-sm" style="flex:1;justify-content:center">📊 Avancement</a>
+            <a href="depenses.html?chantierId=${c.id}" class="btn btn-ghost btn-sm" style="flex:1;justify-content:center">💰 Dépenses</a>
+          </div>
+        </div>
+      `;
+    }).join('') || '<div class="empty-state"><div class="empty-icon">🏗️</div><h3>Aucun chantier assigné</h3></div>';
+  }
+
+  function copierCode(code, chantierId) {
+    navigator.clipboard.writeText(code).then(() => {
+      const btn = document.getElementById('copy-btn-' + chantierId);
+      btn.textContent = '✅';
+      setTimeout(() => btn.textContent = '📋', 2000);
+      Toast.show('Code copié dans le presse-papier !', 'success');
+    }).catch(() => {
+      Toast.show('Code : ' + code, 'info', 6000);
+    });
+  }
+
+  function regenCode(chantierId) {
+    if (!confirm('Régénérer le code d\'accès ? L\'ancien code ne fonctionnera plus.')) return;
+    const newCode = Chantier.genererCode(chantierId);
+    Toast.show('Nouveau code généré : ' + newCode, 'success', 6000);
+    renderChantiers();
+  }
+
+  renderChantiers();
+</script>
+</body>
+</html>

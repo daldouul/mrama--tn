@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mon Espace — Ouvrier — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Bonjour, <span id="user-name" class="gradient-text"></span> 🔨</h1>
+          <p class="page-subtitle" id="user-sub"></p>
+        </div>
+        <a href="soumettre.html" class="btn btn-primary">📸 Soumettre un média</a>
+      </div>
+
+      <!-- KPIs -->
+      <div class="stats-grid" id="kpis" style="margin-bottom:24px"></div>
+
+      <!-- Grid -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px" id="main-grid">
+
+        <!-- Action card -->
+        <div style="background:linear-gradient(135deg,rgba(255,107,53,0.15),rgba(0,212,170,0.1));border:1px solid rgba(255,107,53,0.3);border-radius:20px;padding:32px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px">
+          <span style="font-size:4rem">📸</span>
+          <h2 style="font-size:1.3rem">Documentez vos travaux</h2>
+          <p style="color:var(--text-secondary);font-size:0.9rem">Soumettez des photos et vidéos géolocalisées pour prouver l'avancement des travaux en temps réel.</p>
+          <a href="soumettre.html" class="btn btn-primary btn-lg">Soumettre maintenant →</a>
+          <div style="display:flex;gap:16px;font-size:0.8rem;color:var(--text-muted)">
+            <span>📍 GPS automatique</span>
+            <span>🕐 Horodatage</span>
+          </div>
+        </div>
+
+        <!-- Mes soumissions récentes -->
+        <div class="card" style="padding:0;overflow:hidden">
+          <div style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+            <h3 style="font-size:1rem;font-weight:700">📂 Mes soumissions récentes</h3>
+            <a href="historique.html" class="btn btn-ghost btn-sm">Tout voir →</a>
+          </div>
+          <div id="recent-medias" style="padding:16px;display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+      </div>
+
+      <!-- Instructions -->
+      <div style="margin-top:24px;background:var(--bg-card);border:1px solid var(--border);border-radius:16px;padding:24px">
+        <h3 style="font-size:1rem;font-weight:700;margin-bottom:16px">📋 Guide de documentation</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+          <div style="display:flex;align-items:flex-start;gap:12px">
+            <span style="font-size:1.5rem;flex-shrink:0">1️⃣</span>
+            <div><div style="font-weight:600;font-size:0.9rem">Activez le GPS</div><div style="font-size:0.8rem;color:var(--text-muted)">Assurez-vous que la géolocalisation est activée sur votre appareil</div></div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:12px">
+            <span style="font-size:1.5rem;flex-shrink:0">2️⃣</span>
+            <div><div style="font-weight:600;font-size:0.9rem">Prenez la photo/vidéo</div><div style="font-size:0.8rem;color:var(--text-muted)">Cadrez clairement les travaux réalisés avec un bon éclairage</div></div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:12px">
+            <span style="font-size:1.5rem;flex-shrink:0">3️⃣</span>
+            <div><div style="font-weight:600;font-size:0.9rem">Ajoutez une description</div><div style="font-size:0.8rem;color:var(--text-muted)">Décrivez brièvement les travaux documentés</div></div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:12px">
+            <span style="font-size:1.5rem;flex-shrink:0">4️⃣</span>
+            <div><div style="font-weight:600;font-size:0.9rem">Soumettez</div><div style="font-size:0.8rem;color:var(--text-muted)">Le chef de chantier recevra une notification automatique</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['OUVRIER']);
+  const user = Auth.getUser();
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('OUVRIER', 'dashboard');
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Mon espace', 'Ouvrier — ' + (user?.entreprise || ''));
+  initDashboard();
+
+  document.getElementById('user-name').textContent = user.prenom;
+  document.getElementById('user-sub').textContent = `${user.metier || 'Ouvrier'} · Badge: ${user.numBadge || 'N/A'} · ${user.entreprise || ''}`;
+
+  const myMedias = DB.filter(DB.KEYS.MEDIAS, m => m.ouvrierId === session.userId);
+  const validees = myMedias.filter(m => m.statut === 'VALIDE');
+  const enAttente = myMedias.filter(m => m.statut === 'EN_ATTENTE');
+
+  document.getElementById('kpis').innerHTML = `
+    <div class="stat-card primary"><div class="stat-icon primary">📸</div><div class="stat-value" style="color:var(--primary)">${myMedias.length}</div><div class="stat-label">Total soumissions</div></div>
+    <div class="stat-card accent"><div class="stat-icon accent">✅</div><div class="stat-value" style="color:var(--accent)">${validees.length}</div><div class="stat-label">Validées</div></div>
+    <div class="stat-card warning"><div class="stat-icon warning">⏳</div><div class="stat-value" style="color:var(--warning)">${enAttente.length}</div><div class="stat-label">En attente</div></div>
+    <div class="stat-card danger"><div class="stat-icon danger">📅</div><div class="stat-value" style="color:var(--info)">${new Date().toLocaleDateString('fr-FR', {weekday:'long'})}</div><div class="stat-label">Aujourd'hui</div></div>
+  `;
+
+  const recent = [...myMedias].sort((a, b) => new Date(b.horodatage) - new Date(a.horodatage)).slice(0, 5);
+  document.getElementById('recent-medias').innerHTML = recent.map(m => `
+    <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--bg-surface);border-radius:10px;border:1px solid var(--border)">
+      <span style="font-size:1.5rem;flex-shrink:0">${m.emoji}</span>
+      <div style="flex:1;overflow:hidden">
+        <div style="font-size:0.85rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.description}</div>
+        <div style="font-size:0.75rem;color:var(--text-muted)">${formatDateTime(m.horodatage)} · ${m.type}</div>
+      </div>
+      ${m.statut === 'VALIDE' ? '<span class="badge badge-success" style="font-size:0.65rem">✅</span>' : '<span class="badge badge-warning" style="font-size:0.65rem">⏳</span>'}
+    </div>
+  `).join('') || '<div class="empty-state"><div class="empty-icon">📷</div><p>Aucune soumission</p></div>';
+
+  if (window.innerWidth < 768) document.getElementById('main-grid').style.gridTemplateColumns = '1fr';
+</script>
+</body>
+</html>

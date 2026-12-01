@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Étapes & Avancement — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Étapes & Avancement</h1>
+          <p class="page-subtitle">Gérez les étapes et mettez à jour l'avancement</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <select class="form-select" id="chantier-select" style="width:auto" onchange="loadChantier()"></select>
+          <button class="btn btn-primary" onclick="openAddEtapeModal()">+ Nouvelle étape</button>
+        </div>
+      </div>
+
+      <!-- Chantier progress card -->
+      <div id="chantier-progress" style="margin-bottom:24px"></div>
+
+      <!-- Etapes -->
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+          <h3 style="font-size:1rem;font-weight:700">📋 Liste des étapes</h3>
+          <span id="etapes-count" class="badge badge-info"></span>
+        </div>
+        <div id="etapes-list" style="padding:16px;display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CHEF']);
+  const unread = Messages.getUnread(session.userId);
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CHEF', 'etapes', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Étapes & Avancement');
+  initDashboard();
+
+  const chantiers = Chantier.getForChef(session.userId);
+  const sel = document.getElementById('chantier-select');
+  chantiers.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id; opt.textContent = c.emoji + ' ' + c.titre;
+    sel.appendChild(opt);
+  });
+
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('chantierId')) sel.value = params.get('chantierId');
+
+  function loadChantier() {
+    const cId = parseInt(sel.value);
+    const c = chantiers.find(x => x.id === cId);
+    if (!c) return;
+
+    const etapes = Chantier.getEtapes(cId);
+    const terminees = etapes.filter(e => e.statut === 'TERMINE').length;
+    const avancement = etapes.length > 0 ? Math.round((terminees / etapes.length) * 100) : 0;
+
+    document.getElementById('chantier-progress').innerHTML = `
+      <div style="background:linear-gradient(135deg,var(--bg-card),var(--secondary));border:1px solid var(--border);border-radius:20px;padding:24px">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px">
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+              <span style="font-size:2rem">${c.emoji}</span>
+              <h2 style="font-size:1.2rem">${c.titre}</h2>
+              ${statutBadge(c.statut)}
+            </div>
+            <p style="color:var(--text-muted);font-size:0.85rem">📍 ${c.adresse}</p>
+          </div>
+          <div style="display:flex;gap:16px;flex-wrap:wrap">
+            <div style="text-align:center">
+              <div style="font-size:2rem;font-weight:800;color:var(--primary)">${avancement}%</div>
+              <div style="font-size:0.75rem;color:var(--text-muted)">Avancement calculé</div>
+            </div>
+            <div style="text-align:center">
+              <div style="font-size:2rem;font-weight:800;color:var(--accent)">${terminees}/${etapes.length}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted)">Étapes terminées</div>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:16px">
+          <div class="progress-bar-wrap" style="height:12px"><div class="progress-bar-fill" style="width:${avancement}%"></div></div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('etapes-count').textContent = etapes.length + ' étapes';
+
+    document.getElementById('etapes-list').innerHTML = etapes.length > 0 ? etapes.map(e => {
+      const cls = e.statut === 'TERMINE' ? 'accent' : e.statut === 'EN_COURS' ? 'primary' : 'muted';
+      return `
+        <div style="background:var(--bg-surface);border:1px solid ${e.statut === 'EN_COURS' ? 'var(--primary)' : 'var(--border)'};border-radius:14px;padding:18px 20px;transition:all var(--transition)">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:14px;flex:1">
+              <div style="width:36px;height:36px;border-radius:50%;background:rgba(255,107,53,0.1);border:2px solid var(--${cls === 'primary' ? 'primary' : cls === 'accent' ? 'accent' : 'border'});display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.85rem;color:var(--${cls === 'muted' ? 'text-muted' : cls});flex-shrink:0">
+                ${e.statut === 'TERMINE' ? '✓' : e.ordre}
+              </div>
+              <div>
+                <div style="font-weight:700;margin-bottom:4px">${e.titre}</div>
+                <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:6px">${e.description}</p>
+                <div style="font-size:0.8rem;color:var(--text-muted)">📅 ${formatDate(e.dateDebut)} → ${formatDate(e.dateFin)}</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+              ${statutBadge(e.statut)}
+              <select class="form-select" style="width:auto;font-size:0.8rem;padding:6px 10px" onchange="updateStatut(${e.id}, this.value, ${cId})">
+                <option value="EN_ATTENTE" ${e.statut === 'EN_ATTENTE' ? 'selected' : ''}>⏳ En attente</option>
+                <option value="EN_COURS" ${e.statut === 'EN_COURS' ? 'selected' : ''}>🔄 En cours</option>
+                <option value="TERMINE" ${e.statut === 'TERMINE' ? 'selected' : ''}>✅ Terminé</option>
+                <option value="EN_RETARD" ${e.statut === 'EN_RETARD' ? 'selected' : ''}>⚠️ En retard</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('') : '<div class="empty-state"><div class="empty-icon">📋</div><p>Aucune étape définie</p></div>';
+  }
+
+  window.updateStatut = function(etapeId, newStatut, chantierId) {
+    DB.update(DB.KEYS.ETAPES, etapeId, { statut: newStatut });
+    // Recalculate global progress
+    const etapes = Chantier.getEtapes(chantierId);
+    const terminees = etapes.filter(e => e.statut === 'TERMINE').length;
+    const avancement = Math.round((terminees / etapes.length) * 100);
+    DB.update(DB.KEYS.CHANTIERS, chantierId, { tauxAvancement: avancement });
+
+    // Generate alert if retard
+    if (newStatut === 'EN_RETARD') {
+      const etape = DB.findById(DB.KEYS.ETAPES, etapeId);
+      DB.push(DB.KEYS.ALERTES, {
+        id: DB.nextId(DB.KEYS.ALERTES),
+        chantierId,
+        type: 'RETARD',
+        message: `L'étape "${etape?.titre}" est signalée en retard.`,
+        dateCreation: new Date().toISOString(),
+        resolue: false,
+        gravite: 'HAUTE',
+        chefId: session.userId
+      });
+      Toast.show('⚠️ Alerte de retard créée et envoyée au client !', 'warning');
+    } else {
+      Toast.show('✅ Statut mis à jour — Avancement: ' + avancement + '%', 'success');
+    }
+    loadChantier();
+  };
+
+  window.openAddEtapeModal = function() {
+    const cId = parseInt(sel.value);
+    const overlay = openModal(`
+      <div class="modal">
+        <div class="modal-header">
+          <h3>➕ Nouvelle étape</h3>
+          <button onclick="this.closest('.modal-overlay').remove()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.2rem">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group"><label class="form-label">Titre</label><input type="text" id="new-titre" class="form-input" placeholder="Ex: Fondations"></div>
+          <div class="form-group"><label class="form-label">Description</label><textarea class="form-textarea" id="new-desc" placeholder="Détails de l'étape" rows="3"></textarea></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="form-group"><label class="form-label">Date début</label><input type="date" id="new-debut" class="form-input"></div>
+            <div class="form-group"><label class="form-label">Date fin</label><input type="date" id="new-fin" class="form-input"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" onclick="addEtape(${cId})">Ajouter l'étape</button>
+          <button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">Annuler</button>
+        </div>
+      </div>
+    `);
+  };
+
+  window.addEtape = function(chantierId) {
+    const titre = document.getElementById('new-titre').value.trim();
+    if (!titre) return Toast.show('Le titre est obligatoire', 'error');
+    const etapes = Chantier.getEtapes(chantierId);
+    DB.push(DB.KEYS.ETAPES, {
+      id: DB.nextId(DB.KEYS.ETAPES),
+      chantierId,
+      titre,
+      description: document.getElementById('new-desc').value.trim(),
+      dateDebut: document.getElementById('new-debut').value,
+      dateFin: document.getElementById('new-fin').value,
+      ordre: etapes.length + 1,
+      statut: 'EN_ATTENTE'
+    });
+    document.querySelector('.modal-overlay').remove();
+    Toast.show('✅ Étape ajoutée avec succès !', 'success');
+    loadChantier();
+  };
+
+  if (chantiers.length > 0) loadChantier();
+</script>
+</body>
+</html>

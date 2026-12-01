@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Soumettre un média — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <style>
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 16px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all var(--transition);
+      background: var(--bg-input);
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--primary);
+      background: rgba(255,107,53,0.05);
+    }
+    .upload-zone.has-file {
+      border-color: var(--accent);
+      background: rgba(0,212,170,0.05);
+    }
+    .gps-card {
+      background: rgba(0,212,170,0.08);
+      border: 1px solid rgba(0,212,170,0.2);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .step-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 32px;
+    }
+    .step { display: flex; align-items: center; gap: 8px; }
+    .step-num {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; font-weight: 700;
+    }
+    .step-num.active { background: var(--primary); color: white; }
+    .step-num.done { background: var(--accent); color: white; }
+    .step-num.pending { background: var(--bg-card); color: var(--text-muted); border: 2px solid var(--border); }
+    .step-label { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
+    .step-line { flex: 1; height: 2px; background: var(--border); }
+    .step-line.done { background: linear-gradient(90deg, var(--primary), var(--accent)); }
+  </style>
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Soumettre un média</h1>
+          <p class="page-subtitle">Documentez vos travaux avec horodatage et géolocalisation automatiques</p>
+        </div>
+      </div>
+
+      <div style="max-width:680px;margin:0 auto">
+
+        <!-- Step indicator -->
+        <div class="step-indicator">
+          <div class="step">
+            <div class="step-num active" id="step1-num">1</div>
+            <span class="step-label">Fichier</span>
+          </div>
+          <div class="step-line" id="line1"></div>
+          <div class="step">
+            <div class="step-num pending" id="step2-num">2</div>
+            <span class="step-label">GPS</span>
+          </div>
+          <div class="step-line" id="line2"></div>
+          <div class="step">
+            <div class="step-num pending" id="step3-num">3</div>
+            <span class="step-label">Détails</span>
+          </div>
+          <div class="step-line" id="line3"></div>
+          <div class="step">
+            <div class="step-num pending" id="step4-num">4</div>
+            <span class="step-label">Confirmation</span>
+          </div>
+        </div>
+
+        <!-- Step 1: File Upload -->
+        <div id="step-1" class="card">
+          <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:20px">📁 Étape 1 — Choisir le fichier</h3>
+
+          <div style="display:flex;gap:12px;margin-bottom:20px">
+            <button class="btn btn-primary" id="btn-photo" onclick="setType('PHOTO')" style="flex:1">📷 Photo</button>
+            <button class="btn btn-ghost" id="btn-video" onclick="setType('VIDEO')" style="flex:1">🎬 Vidéo</button>
+          </div>
+
+          <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+            <input type="file" id="file-input" style="display:none" accept="image/*,video/*" onchange="handleFile(this)">
+            <div id="upload-content">
+              <div style="font-size:3rem;margin-bottom:12px">📷</div>
+              <div style="font-weight:700;font-size:1rem;margin-bottom:8px">Cliquez pour sélectionner</div>
+              <div style="font-size:0.85rem;color:var(--text-muted)">ou glissez-déposez votre photo/vidéo ici</div>
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">Formats acceptés : JPG, PNG, MP4, MOV — Max 50 MB</div>
+            </div>
+          </div>
+
+          <div id="file-preview" style="display:none;margin-top:12px;background:rgba(0,212,170,0.08);border:1px solid rgba(0,212,170,0.2);border-radius:12px;padding:14px;display:none;align-items:center;gap:12px">
+            <span id="file-icon" style="font-size:2rem">📷</span>
+            <div>
+              <div id="file-name" style="font-weight:600;font-size:0.9rem"></div>
+              <div id="file-size" style="font-size:0.8rem;color:var(--text-muted)"></div>
+            </div>
+            <span style="color:var(--accent);font-size:1.2rem;margin-left:auto">✅</span>
+          </div>
+
+          <button class="btn btn-primary btn-block" style="margin-top:20px" onclick="goStep(2)" id="btn-step2" disabled>Suivant — Géolocalisation →</button>
+        </div>
+
+        <!-- Step 2: GPS -->
+        <div id="step-2" style="display:none">
+          <div class="card">
+            <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:20px">📍 Étape 2 — Géolocalisation GPS</h3>
+            <div class="gps-card" id="gps-status">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div class="spinner"></div>
+                <div>
+                  <div style="font-weight:600">Acquisition de la position GPS...</div>
+                  <div style="font-size:0.85rem;color:var(--text-muted)">Veuillez autoriser l'accès à votre localisation</div>
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:16px">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div style="background:var(--bg-surface);border-radius:10px;padding:14px">
+                  <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">LATITUDE</div>
+                  <div id="gps-lat" style="font-weight:700;color:var(--accent);font-family:monospace">—</div>
+                </div>
+                <div style="background:var(--bg-surface);border-radius:10px;padding:14px">
+                  <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">LONGITUDE</div>
+                  <div id="gps-lng" style="font-weight:700;color:var(--accent);font-family:monospace">—</div>
+                </div>
+                <div style="background:var(--bg-surface);border-radius:10px;padding:14px">
+                  <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">HORODATAGE</div>
+                  <div id="gps-time" style="font-weight:700;font-family:monospace;font-size:0.85rem">—</div>
+                </div>
+                <div style="background:var(--bg-surface);border-radius:10px;padding:14px">
+                  <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">PRÉCISION</div>
+                  <div id="gps-accuracy" style="font-weight:700;color:var(--info)">—</div>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:20px">
+              <button class="btn btn-ghost" onclick="goStep(1)">← Retour</button>
+              <button class="btn btn-primary btn-block" onclick="goStep(3)" id="btn-step3" disabled>Suivant — Détails →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Details -->
+        <div id="step-3" style="display:none">
+          <div class="card">
+            <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:20px">📝 Étape 3 — Détails du travail</h3>
+            <div class="form-group">
+              <label class="form-label">Chantier concerné *</label>
+              <select class="form-select" id="sel-chantier" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Description des travaux *</label>
+              <textarea class="form-textarea" id="desc-input" placeholder="Ex: Coulage de la dalle du premier étage, côté est. Béton B25 utilisé..." rows="4" required></textarea>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:8px">
+              <button class="btn btn-ghost" onclick="goStep(2)">← Retour</button>
+              <button class="btn btn-primary btn-block" onclick="soumettre()">Soumettre le média ✅</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4: Success -->
+        <div id="step-4" style="display:none">
+          <div class="card" style="text-align:center;padding:48px">
+            <div style="font-size:4rem;margin-bottom:16px;animation:var(--transition-bounce)">✅</div>
+            <h2 style="margin-bottom:12px">Soumission confirmée !</h2>
+            <p style="color:var(--text-secondary);margin-bottom:24px">Votre média a été soumis avec succès. Le chef de chantier a été notifié automatiquement.</p>
+            <div id="submission-summary" style="background:var(--bg-surface);border-radius:12px;padding:20px;margin-bottom:24px;text-align:left"></div>
+            <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+              <button class="btn btn-primary" onclick="resetForm()">📸 Nouvelle soumission</button>
+              <a href="historique.html" class="btn btn-ghost">📂 Voir mes soumissions</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['OUVRIER']);
+  const user = Auth.getUser();
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('OUVRIER', 'soumettre');
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Soumettre un média');
+  initDashboard();
+
+  // Fill chantier selector — ouvrier is linked to chantiers via medias or chef
+  const allChantiers = DB.get(DB.KEYS.CHANTIERS).filter(c => c.statut === 'EN_COURS');
+  const sel = document.getElementById('sel-chantier');
+  allChantiers.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id; opt.textContent = c.emoji + ' ' + c.titre;
+    sel.appendChild(opt);
+  });
+
+  let currentType = 'PHOTO';
+  let gpsData = null;
+  let fileData = null;
+  let currentStep = 1;
+
+  window.setType = function(type) {
+    currentType = type;
+    document.getElementById('btn-photo').className = type === 'PHOTO' ? 'btn btn-primary' : 'btn btn-ghost';
+    document.getElementById('btn-photo').style.flex = '1';
+    document.getElementById('btn-video').className = type === 'VIDEO' ? 'btn btn-primary' : 'btn btn-ghost';
+    document.getElementById('btn-video').style.flex = '1';
+    document.getElementById('file-input').accept = type === 'PHOTO' ? 'image/*' : 'video/*';
+    document.querySelector('#upload-content div').textContent = type === 'PHOTO' ? '📷' : '🎬';
+  };
+
+  window.handleFile = function(input) {
+    const file = input.files[0];
+    if (!file) return;
+    fileData = file;
+    const preview = document.getElementById('file-preview');
+    document.getElementById('file-icon').textContent = file.type.startsWith('video') ? '🎬' : '📷';
+    document.getElementById('file-name').textContent = file.name;
+    document.getElementById('file-size').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+    preview.style.display = 'flex';
+    document.getElementById('upload-zone').classList.add('has-file');
+    document.getElementById('btn-step2').disabled = false;
+  };
+
+  window.goStep = function(step) {
+    document.getElementById('step-' + currentStep).style.display = 'none';
+    document.getElementById('step-' + step).style.display = 'block';
+
+    // Update indicators
+    for (let i = 1; i <= 4; i++) {
+      const num = document.getElementById('step' + i + '-num');
+      if (i < step) { num.className = 'step-num done'; num.textContent = '✓'; }
+      else if (i === step) { num.className = 'step-num active'; num.textContent = i; }
+      else { num.className = 'step-num pending'; num.textContent = i; }
+    }
+    for (let i = 1; i <= 3; i++) {
+      document.getElementById('line' + i).className = i < step ? 'step-line done' : 'step-line';
+    }
+
+    currentStep = step;
+
+    if (step === 2) startGPS();
+  };
+
+  function startGPS() {
+    const statusEl = document.getElementById('gps-status');
+    const btn = document.getElementById('btn-step3');
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          gpsData = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, timestamp: new Date().toISOString() };
+          statusEl.innerHTML = `
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="font-size:1.5rem">✅</span>
+              <div>
+                <div style="font-weight:700;color:var(--accent)">Position GPS acquise avec succès</div>
+                <div style="font-size:0.85rem;color:var(--text-muted)">Localisation vérifiée et horodatée</div>
+              </div>
+            </div>
+          `;
+          document.getElementById('gps-lat').textContent = gpsData.lat.toFixed(6) + '°';
+          document.getElementById('gps-lng').textContent = gpsData.lng.toFixed(6) + '°';
+          document.getElementById('gps-time').textContent = formatDateTime(gpsData.timestamp);
+          document.getElementById('gps-accuracy').textContent = gpsData.accuracy.toFixed(0) + ' mètres';
+          btn.disabled = false;
+        },
+        err => {
+          // Simulate GPS for demo
+          gpsData = { lat: 36.8189 + (Math.random() * 0.02 - 0.01), lng: 10.1658 + (Math.random() * 0.02 - 0.01), accuracy: 12 + Math.random() * 8, timestamp: new Date().toISOString() };
+          statusEl.innerHTML = `
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="font-size:1.5rem">📡</span>
+              <div>
+                <div style="font-weight:700;color:var(--warning)">GPS simulé (mode démo)</div>
+                <div style="font-size:0.85rem;color:var(--text-muted)">Position approximative pour la démonstration</div>
+              </div>
+            </div>
+          `;
+          document.getElementById('gps-lat').textContent = gpsData.lat.toFixed(6) + '°';
+          document.getElementById('gps-lng').textContent = gpsData.lng.toFixed(6) + '°';
+          document.getElementById('gps-time').textContent = formatDateTime(gpsData.timestamp);
+          document.getElementById('gps-accuracy').textContent = gpsData.accuracy.toFixed(0) + ' m (simulé)';
+          btn.disabled = false;
+        }
+      );
+    } else {
+      // No geolocation support - simulate
+      gpsData = { lat: 36.8189, lng: 10.1658, accuracy: 15, timestamp: new Date().toISOString() };
+      document.getElementById('gps-lat').textContent = gpsData.lat.toFixed(6) + '°';
+      document.getElementById('gps-lng').textContent = gpsData.lng.toFixed(6) + '°';
+      document.getElementById('gps-time').textContent = formatDateTime(gpsData.timestamp);
+      document.getElementById('gps-accuracy').textContent = '15 m (simulé)';
+      btn.disabled = false;
+    }
+  }
+
+  const mediaEmojis = ['🏗️', '🧱', '🔨', '🏠', '⚙️', '🪟', '🚪', '🛠️', '🏢', '🔧'];
+
+  window.soumettre = function() {
+    const desc = document.getElementById('desc-input').value.trim();
+    const chantierId = parseInt(document.getElementById('sel-chantier').value);
+    if (!desc) return Toast.show('La description est obligatoire', 'error');
+    if (!gpsData) return Toast.show('Géolocalisation requise', 'error');
+
+    const chantier = allChantiers.find(c => c.id === chantierId);
+    const chef = DB.findById(DB.KEYS.USERS, chantier?.chefId);
+
+    const newMedia = {
+      id: DB.nextId(DB.KEYS.MEDIAS),
+      chantierId,
+      url: null,
+      type: currentType,
+      horodatage: gpsData.timestamp,
+      latitude: gpsData.lat,
+      longitude: gpsData.lng,
+      statut: 'EN_ATTENTE',
+      ouvrierId: session.userId,
+      description: desc,
+      emoji: mediaEmojis[Math.floor(Math.random() * mediaEmojis.length)],
+      filename: fileData?.name || 'capture.jpg'
+    };
+
+    DB.push(DB.KEYS.MEDIAS, newMedia);
+
+    // Notify chef
+    if (chef) {
+      Messages.send(session.userId, chef.id, chantierId,
+        `📸 Nouvelle soumission de ${user.prenom} ${user.nom} : "${desc}" — ${currentType} avec GPS (${gpsData.lat.toFixed(4)}, ${gpsData.lng.toFixed(4)})`
+      );
+    }
+
+    // Show summary
+    document.getElementById('submission-summary').innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">Type</span><span style="font-weight:600">${currentType}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">Chantier</span><span style="font-weight:600">${chantier?.emoji} ${chantier?.titre}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">Description</span><span style="font-weight:600">${desc}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">GPS</span><span style="font-weight:600;color:var(--accent)">${gpsData.lat.toFixed(4)}, ${gpsData.lng.toFixed(4)}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">Horodatage</span><span style="font-weight:600">${formatDateTime(gpsData.timestamp)}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">Statut</span><span class="badge badge-warning">⏳ En attente de validation</span></div>
+      </div>
+    `;
+
+    goStep(4);
+    Toast.show('✅ Média soumis ! Le chef de chantier a été notifié.', 'success');
+  };
+
+  window.resetForm = function() {
+    fileData = null; gpsData = null; currentType = 'PHOTO';
+    document.getElementById('file-input').value = '';
+    document.getElementById('file-preview').style.display = 'none';
+    document.getElementById('upload-zone').classList.remove('has-file');
+    document.getElementById('desc-input').value = '';
+    document.getElementById('btn-step2').disabled = true;
+    goStep(1);
+  };
+</script>
+</body>
+</html>

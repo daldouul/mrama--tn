@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chantier — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <style>
+    .etape-item {
+      display: flex; gap: 16px; padding: 16px;
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: 12px; transition: all var(--transition);
+    }
+    .etape-item:hover { border-color: var(--border-hover); }
+    .etape-num {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.85rem; flex-shrink: 0;
+    }
+    .etape-num.done { background: rgba(0,212,170,0.15); color: var(--accent); border: 2px solid var(--accent); }
+    .etape-num.active { background: rgba(255,107,53,0.15); color: var(--primary); border: 2px solid var(--primary); }
+    .etape-num.pending { background: var(--bg-card); color: var(--text-muted); border: 2px solid var(--border); }
+    .question-form { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  </style>
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+
+      <!-- Chantier Header -->
+      <div id="chantier-header"></div>
+
+      <!-- Tab Navigation -->
+      <div style="display:flex;gap:4px;margin-bottom:24px;background:var(--bg-card);border-radius:12px;padding:4px;width:fit-content">
+        <button class="tab-btn active" id="tab-avancement" onclick="switchTab('avancement')">📊 Avancement</button>
+        <button class="tab-btn" id="tab-media" onclick="switchTab('media')">📸 Photos & Vidéos</button>
+        <button class="tab-btn" id="tab-contact" onclick="switchTab('contact')">💬 Contacter</button>
+      </div>
+
+      <!-- Tab Content -->
+      <div id="tab-content-avancement"></div>
+      <div id="tab-content-media" style="display:none"></div>
+      <div id="tab-content-contact" style="display:none"></div>
+    </div>
+  </main>
+</div>
+
+<style>
+.tab-btn {
+  padding: 8px 20px; border-radius: 10px; border: none;
+  font-family: var(--font-body); font-size: 0.875rem; font-weight: 600;
+  cursor: pointer; transition: all var(--transition);
+  background: transparent; color: var(--text-secondary);
+}
+.tab-btn.active { background: var(--primary); color: white; }
+.tab-btn:not(.active):hover { background: var(--bg-glass); color: var(--text-primary); }
+</style>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CLIENT']);
+  const params = new URLSearchParams(window.location.search);
+  const chantierId = parseInt(params.get('id'));
+  const chantier = DB.findById(DB.KEYS.CHANTIERS, chantierId);
+
+  if (!chantier || chantier.clientId !== session.userId) {
+    window.location.href = 'dashboard.html';
+  }
+
+  const user = Auth.getUser();
+  const unread = Messages.getUnread(session.userId);
+
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CLIENT', 'chantiers', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar(chantier.titre, '📍 ' + chantier.adresse);
+  initDashboard();
+
+  // Header
+  const restant = Chantier.getBudgetRestant(chantierId);
+  const etapes = Chantier.getEtapes(chantierId);
+  const etapesTerminees = etapes.filter(e => e.statut === 'TERMINE').length;
+
+  document.getElementById('chantier-header').innerHTML = `
+    <div style="background:linear-gradient(135deg,var(--bg-card),var(--secondary));border:1px solid var(--border);border-radius:20px;padding:28px;margin-bottom:24px;position:relative;overflow:hidden">
+      <div style="position:absolute;top:20px;right:20px;font-size:4rem;opacity:0.15">${chantier.emoji}</div>
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px">
+        <div>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+            <span style="font-size:2rem">${chantier.emoji}</span>
+            <h1 style="font-size:1.4rem">${chantier.titre}</h1>
+            ${statutBadge(chantier.statut)}
+          </div>
+          <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:12px">📍 ${chantier.adresse}</p>
+          <p style="color:var(--text-secondary);font-size:0.9rem">${chantier.description}</p>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <div style="text-align:center;background:rgba(255,107,53,0.1);border:1px solid rgba(255,107,53,0.2);border-radius:12px;padding:14px 20px">
+            <div style="font-size:1.6rem;font-weight:800;color:var(--primary)">${chantier.tauxAvancement}%</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">Avancement</div>
+          </div>
+          <div style="text-align:center;background:rgba(0,212,170,0.1);border:1px solid rgba(0,212,170,0.2);border-radius:12px;padding:14px 20px">
+            <div style="font-size:1.3rem;font-weight:800;color:var(--accent)">${formatCurrency(restant)}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">Budget restant</div>
+          </div>
+          <div style="text-align:center;background:rgba(91,141,239,0.1);border:1px solid rgba(91,141,239,0.2);border-radius:12px;padding:14px 20px">
+            <div style="font-size:1.6rem;font-weight:800;color:var(--info)">${etapesTerminees}/${etapes.length}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">Étapes</div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:20px">
+        <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">
+          <span>Progression globale</span>
+          <span>${formatDate(chantier.dateDebut)} → ${formatDate(chantier.dateFin)}</span>
+        </div>
+        <div class="progress-bar-wrap" style="height:10px">
+          <div class="progress-bar-fill" style="width:${chantier.tauxAvancement}%"></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Tab: Avancement
+  const etapesHtml = etapes.map((e, i) => {
+    const cls = e.statut === 'TERMINE' ? 'done' : e.statut === 'EN_COURS' ? 'active' : 'pending';
+    return `
+      <div class="etape-item" style="${e.statut === 'EN_COURS' ? 'border-color:var(--primary)' : ''}">
+        <div class="etape-num ${cls}">${e.statut === 'TERMINE' ? '✓' : e.ordre}</div>
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:8px">
+            <span style="font-weight:700;font-size:0.95rem">${e.titre}</span>
+            ${statutBadge(e.statut)}
+          </div>
+          <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:8px">${e.description}</p>
+          <div style="font-size:0.8rem;color:var(--text-muted)">
+            📅 ${formatDate(e.dateDebut)} → ${formatDate(e.dateFin)}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('tab-content-avancement').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:12px">${etapesHtml}</div>
+  `;
+
+  // Tab: Media
+  const photos = Chantier.getMedias(chantierId, 'PHOTO');
+  const videos = Chantier.getMedias(chantierId, 'VIDEO');
+  const allMedia = [...photos, ...videos];
+  const mediaHtml = allMedia.length > 0 ? `
+    <div style="margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-sm btn-primary" onclick="filterMedia('ALL')">Tous (${allMedia.length})</button>
+      <button class="btn btn-sm btn-ghost" onclick="filterMedia('PHOTO')">📷 Photos (${photos.length})</button>
+      <button class="btn btn-sm btn-ghost" onclick="filterMedia('VIDEO')">🎬 Vidéos (${videos.length})</button>
+    </div>
+    <div class="media-grid" id="media-display">
+      ${allMedia.map(m => `
+        <div class="media-item" data-type="${m.type}">
+          <div class="media-placeholder">${m.emoji}</div>
+          <div class="media-item-overlay">
+            <span style="font-size:1.5rem">${m.type === 'VIDEO' ? '▶️' : '🔍'}</span>
+          </div>
+          <div class="media-item-meta">
+            <div style="font-weight:600">${m.description}</div>
+            <div>📅 ${formatDateTime(m.horodatage)}</div>
+            <div>📍 ${m.latitude.toFixed(4)}, ${m.longitude.toFixed(4)}</div>
+            <div style="margin-top:4px">${statutBadge(m.statut)}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  ` : '<div class="empty-state"><div class="empty-icon">📷</div><p>Aucun média disponible</p></div>';
+  document.getElementById('tab-content-media').innerHTML = mediaHtml;
+
+  // Tab: Contact / Question
+  const chef = DB.findById(DB.KEYS.USERS, chantier.chefId);
+  document.getElementById('tab-content-contact').innerHTML = `
+    <div style="max-width:600px">
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:16px;padding:24px;margin-bottom:20px">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div class="avatar" style="width:52px;height:52px;font-size:1.1rem">${getInitials(chef?.prenom, chef?.nom)}</div>
+          <div>
+            <div style="font-weight:700;font-size:1rem">${chef?.prenom} ${chef?.nom}</div>
+            <div style="font-size:0.85rem;color:var(--text-muted)">Chef de Chantier · ${chef?.entreprise || ''}</div>
+            <div style="font-size:0.8rem;color:var(--accent)">${chef?.telephone || ''}</div>
+          </div>
+          <a href="messages.html?chefId=${chef?.id}&chantierId=${chantierId}" class="btn btn-primary btn-sm" style="margin-left:auto">💬 Ouvrir messagerie</a>
+        </div>
+      </div>
+      <div class="question-form">
+        <h4 style="margin-bottom:12px">📝 Soumettre une question</h4>
+        <div class="form-group">
+          <textarea class="form-textarea" id="question-text" placeholder="Écrivez votre question au chef de chantier..." rows="4"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="sendQuestion()">Envoyer →</button>
+      </div>
+    </div>
+  `;
+
+  function switchTab(tab) {
+    ['avancement','media','contact'].forEach(t => {
+      document.getElementById('tab-btn-' + t)?.classList.remove('active');
+      document.getElementById('tab-content-' + t).style.display = 'none';
+    });
+    document.getElementById('tab-' + tab).classList.add('active');
+    ['avancement','media','contact'].forEach(t => {
+      document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+      document.getElementById('tab-content-' + t).style.display = t === tab ? 'block' : 'none';
+    });
+  }
+
+  window.switchTab = switchTab;
+
+  window.filterMedia = function(type) {
+    document.querySelectorAll('.media-item[data-type]').forEach(el => {
+      el.style.display = (type === 'ALL' || el.dataset.type === type) ? 'block' : 'none';
+    });
+  };
+
+  window.sendQuestion = function() {
+    const text = document.getElementById('question-text').value.trim();
+    if (!text) return Toast.show('Veuillez saisir votre question.', 'warning');
+    Messages.send(session.userId, chantier.chefId, chantierId, text);
+    document.getElementById('question-text').value = '';
+    Toast.show('✅ Votre question a été envoyée au chef de chantier !', 'success');
+  };
+</script>
+</body>
+</html>

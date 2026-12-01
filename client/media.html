@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Photos & Vidéos — MRAMA.TN</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+<div class="dashboard-layout">
+  <div id="sidebar-container"></div>
+  <main class="main-content">
+    <div id="topbar-container"></div>
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Photos & Vidéos</h1>
+          <p class="page-subtitle">Preuves géolocalisées de l'avancement des travaux</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select class="form-select" id="chantier-filter" style="width:auto" onchange="renderMedia()"></select>
+          <select class="form-select" id="type-filter" style="width:auto" onchange="renderMedia()">
+            <option value="">Tous</option>
+            <option value="PHOTO">📷 Photos</option>
+            <option value="VIDEO">🎬 Vidéos</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="media-stats" class="stats-grid" style="margin-bottom:24px"></div>
+      <div class="media-grid" id="media-grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))"></div>
+
+      <!-- Lightbox -->
+      <div id="lightbox" style="display:none;position:fixed;inset:0;background:rgba(8,8,18,0.95);z-index:500;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px" onclick="closeLightbox()">
+        <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:20px;max-width:600px;width:90%;padding:24px" onclick="event.stopPropagation()">
+          <div style="text-align:center;font-size:5rem;margin-bottom:16px" id="lb-emoji"></div>
+          <h3 id="lb-desc" style="margin-bottom:12px;text-align:center"></h3>
+          <div id="lb-meta" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div>
+          <div style="margin-top:16px;text-align:center">
+            <button class="btn btn-ghost" onclick="closeLightbox()">Fermer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/data.js"></script>
+<script src="../js/app.js"></script>
+<script>
+  const session = Auth.require(['CLIENT']);
+  const unread = Messages.getUnread(session.userId);
+  document.getElementById('sidebar-container').innerHTML = buildSidebar('CLIENT', 'media', unread);
+  document.getElementById('topbar-container').innerHTML = buildTopbar('Photos & Vidéos');
+  initDashboard();
+
+  const chantiers = Chantier.getForClient(session.userId);
+  const sel = document.getElementById('chantier-filter');
+  sel.innerHTML = '<option value="">Tous les chantiers</option>' + chantiers.map(c => `<option value="${c.id}">${c.emoji} ${c.titre}</option>`).join('');
+
+  function renderMedia() {
+    const cFilter = sel.value;
+    const tFilter = document.getElementById('type-filter').value;
+    const filtered = chantiers
+      .filter(c => !cFilter || c.id == cFilter)
+      .flatMap(c => Chantier.getMedias(c.id).map(m => ({ ...m, chantierTitre: c.titre, chantierEmoji: c.emoji })))
+      .filter(m => !tFilter || m.type === tFilter)
+      .sort((a, b) => new Date(b.horodatage) - new Date(a.horodatage));
+
+    const photos = filtered.filter(m => m.type === 'PHOTO');
+    const videos = filtered.filter(m => m.type === 'VIDEO');
+    const validees = filtered.filter(m => m.statut === 'VALIDE');
+
+    document.getElementById('media-stats').innerHTML = `
+      <div class="stat-card primary"><div class="stat-icon primary">📷</div><div class="stat-value" style="color:var(--primary)">${photos.length}</div><div class="stat-label">Photos</div></div>
+      <div class="stat-card accent"><div class="stat-icon accent">🎬</div><div class="stat-value" style="color:var(--accent)">${videos.length}</div><div class="stat-label">Vidéos</div></div>
+      <div class="stat-card warning"><div class="stat-icon warning">✅</div><div class="stat-value" style="color:var(--warning)">${validees.length}</div><div class="stat-label">Validées</div></div>
+      <div class="stat-card danger"><div class="stat-icon danger">📍</div><div class="stat-value" style="color:var(--info)">${filtered.length}</div><div class="stat-label">Total avec GPS</div></div>
+    `;
+
+    document.getElementById('media-grid').innerHTML = filtered.map(m => `
+      <div class="media-item" onclick="openLightbox(${m.id})" data-id="${m.id}" style="aspect-ratio:1">
+        <div class="media-placeholder" style="width:100%;height:100%;background:linear-gradient(135deg,var(--bg-card),var(--secondary))">${m.emoji}</div>
+        <div style="position:absolute;top:8px;left:8px">
+          <span class="badge badge-${m.type === 'VIDEO' ? 'primary' : 'info'}" style="font-size:0.65rem">${m.type === 'VIDEO' ? '🎬 Vidéo' : '📷 Photo'}</span>
+        </div>
+        <div style="position:absolute;top:8px;right:8px">
+          ${m.statut === 'VALIDE' ? '<span style="font-size:0.85rem">✅</span>' : '<span style="font-size:0.85rem">⏳</span>'}
+        </div>
+        <div class="media-item-overlay">
+          <span style="font-size:1.5rem">🔍</span>
+          <span style="font-size:0.75rem;color:white;text-align:center;padding:0 8px">${m.description}</span>
+        </div>
+        <div class="media-item-meta">
+          <div style="font-weight:600;font-size:0.75rem">${m.description.substring(0, 30)}</div>
+          <div style="font-size:0.7rem;color:var(--text-muted)">📅 ${formatDate(m.horodatage)}</div>
+        </div>
+      </div>
+    `).join('') || '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">📷</div><p>Aucun média trouvé</p></div>';
+
+    window._mediaData = filtered.reduce((m, item) => { m[item.id] = item; return m; }, {});
+  }
+
+  window.openLightbox = function(id) {
+    const m = window._mediaData?.[id];
+    if (!m) return;
+    document.getElementById('lb-emoji').textContent = m.emoji;
+    document.getElementById('lb-desc').textContent = m.description;
+    document.getElementById('lb-meta').innerHTML = `
+      <div style="background:var(--bg-surface);border-radius:10px;padding:12px">
+        <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">TYPE</div>
+        <div style="font-weight:600">${m.type}</div>
+      </div>
+      <div style="background:var(--bg-surface);border-radius:10px;padding:12px">
+        <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">DATE & HEURE</div>
+        <div style="font-weight:600">${formatDateTime(m.horodatage)}</div>
+      </div>
+      <div style="background:var(--bg-surface);border-radius:10px;padding:12px">
+        <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">GPS LATITUDE</div>
+        <div style="font-weight:600;color:var(--accent)">${m.latitude.toFixed(6)}°</div>
+      </div>
+      <div style="background:var(--bg-surface);border-radius:10px;padding:12px">
+        <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">GPS LONGITUDE</div>
+        <div style="font-weight:600;color:var(--accent)">${m.longitude.toFixed(6)}°</div>
+      </div>
+      <div style="background:var(--bg-surface);border-radius:10px;padding:12px;grid-column:1/-1">
+        <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">STATUT DE VALIDATION</div>
+        <div style="font-weight:600">${statutBadge(m.statut)}</div>
+      </div>
+    `;
+    const lb = document.getElementById('lightbox');
+    lb.style.display = 'flex';
+  };
+
+  window.closeLightbox = function() {
+    document.getElementById('lightbox').style.display = 'none';
+  };
+
+  renderMedia();
+</script>
+</body>
+</html>
